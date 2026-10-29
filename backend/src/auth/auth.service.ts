@@ -1,0 +1,72 @@
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { JwtService } from '@nestjs/jwt';
+import { Repository } from 'typeorm';
+import * as bcrypt from 'bcryptjs';
+import { UserEntity } from '../users/user.entity.js';
+import type { JwtPayload } from './jwt-cookie.guard.js';
+import type { RegisterDto } from './dto/register.dto.js';
+
+/**
+ * AuthService ne dépend pas de UsersService pour éviter la dépendance circulaire.
+ * Il injecte directement Repository<UserEntity> via @nestjs/typeorm.
+ *
+ * UsersService reste responsable de la gestion des comptes (CRUD serveurs).
+ * AuthService se concentre sur la validation des credentials et la création de tokens.
+ */
+@Injectable()
+export class AuthService {
+  constructor(
+    @InjectRepository(UserEntity)
+    private readonly userRepo: Repository<UserEntity>,
+    private readonly jwtService: JwtService,
+  ) {}
+
+  /**
+   * Valide email + mot de passe.
+   * Résistant au timing attack : compare toujours un hash (même si l'utilisateur
+   * est introuvable) pour garantir un temps de réponse constant.
+   */
+  async validateCredentials(
+    email: string,
+    password: string,
+  ): Promise<UserEntity> {
+    const user = await this.userRepo.findOneBy({ email });
+
+    // Hash factice utilisé quand l'utilisateur n'existe pas (prévient le timing attack)
+    const dummyHash =
+      '$2a$12$dummyhashtopreventtimingattackswhenuserdoesnotexist___';
+    const hashToCompare = user?.passwordHash ?? dummyHash;
+    const valid = await bcrypt.compare(password, hashToCompare);
+
+    if (!user || !valid || !user.active) {
+      throw new UnauthorizedException('Identifiants incorrects ou compte désactivé');
+    }
+    return user;
+  }
+
+  async registerClient(dto: RegisterDto): Promise<UserEntity> {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.userRepo.findOneBy({ email });
+    if (existing) throw new ConflictException('Cet e-mail est déjà utilisé');
+
+    const user = this.userRepo.create({
+      name: dto.name.trim(),
+      email,
+      passwordHash: await bcrypt.hash(dto.password, 12),
+      role: 'client',
+      active: true,
+    });
+    return this.userRepo.save(user);
+  }
+
+  /** Génère le JWT signé avec le secret chargé depuis .env via ConfigModule. */
+  createToken(user: UserEntity): string {
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    };
+    return this.jwtService.sign(payload);
+  }
+}

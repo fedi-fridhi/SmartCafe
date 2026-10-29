@@ -1,0 +1,4 @@
+# COPY to terraform.tfvars. Replace CIDR with YOUR public IPv4 /32.
+allowed_demo_cidr = "198.51.100.25/32"
+owner_tag         = "smartcafe-team"
+instance_type     = "t3.micro" # Set to t2.micro if t3.micro is blocked by Learner Lab
