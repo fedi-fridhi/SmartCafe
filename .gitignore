@@ -70,6 +70,7 @@ private/
 *Backup*.sql
 *export*.sql
 *dump*.sql
+!backend/migrations/20261118_018_reconcile_exported_schema.sql
 backups/
 
 # ── Tests ──
