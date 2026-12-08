@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { UserEntity } from '../users/user.entity.js';
 import { OrderEntity } from '../orders/order.entity.js';
 import { LoyaltyAccountEntity } from './loyalty-account.entity.js';
 import { LoyaltyRewardEntity } from './loyalty-reward.entity.js';
@@ -29,6 +30,44 @@ export class LoyaltyService {
     };
   }
 
+  /** Attribution manuelle réservée au gérant. Le numéro de demande évite un doublon en cas de nouvel envoi. */
+  async awardManualPoints(email: string, points: number, requestKey: string) {
+    return this.dataSource.transaction(async manager => {
+      const client = await manager.getRepository(UserEntity).findOne({
+        where: { email: email.trim().toLowerCase(), active: true, role: 'client' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!client) throw new NotFoundException('Aucun client actif ne correspond à cet e-mail');
+      let account = await manager.getRepository(LoyaltyAccountEntity).findOne({
+        where: { clientId: client.id }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!account) {
+        account = await manager.getRepository(LoyaltyAccountEntity).save(
+          manager.getRepository(LoyaltyAccountEntity).create({ clientId: client.id, balance: 0 }),
+        );
+      }
+      const reason = `Bonus gérant ${requestKey}`;
+      const prior = await manager.getRepository(LoyaltyTransactionEntity).findOne({ where: { clientId: client.id, reason } });
+      if (prior) return { clientId: client.id, clientName: client.name, points: account.balance, alreadyProcessed: true };
+      await manager.getRepository(LoyaltyAccountEntity).increment({ clientId: client.id }, 'balance', points);
+      await manager.getRepository(LoyaltyTransactionEntity).save(
+        manager.getRepository(LoyaltyTransactionEntity).create({ clientId: client.id, pointsDelta: points, reason, orderId: null }),
+      );
+      const updated = await manager.getRepository(LoyaltyAccountEntity).findOneByOrFail({ clientId: client.id });
+      return { clientId: client.id, clientName: client.name, points: updated.balance, alreadyProcessed: false };
+    });
+  }
+
+  /** Consultation réservée au gérant, par e-mail du compte client réellement connecté. */
+  async lookupClientPoints(email: string) {
+    const client = await this.dataSource.getRepository(UserEntity).findOne({
+      where: { email: email.trim().toLowerCase(), role: 'client', active: true },
+    });
+    if (!client) throw new NotFoundException('Aucun client actif avec cet e-mail');
+    const account = await this.accounts.findOneBy({ clientId: client.id });
+    return { clientId: client.id, clientName: client.name, email: client.email, points: account?.balance ?? 0 };
+  }
+
   async listRewards() { return this.rewards.find({ order: { pointsCost: 'ASC' } }); }
 
   async createReward(dto: CreateRewardDto) { return this.rewards.save(this.rewards.create(dto)); }
@@ -40,6 +79,11 @@ export class LoyaltyService {
     return this.rewards.save(reward);
   }
 
+  // Soft delete: historical loyalty transactions remain intact.
+  async removeReward(id: number) {
+    await this.updateReward(id, { active: false });
+    return { ok: true as const };
+  }
   async deactivateReward(id: number) { return this.updateReward(id, { active: false }); }
 
   async getSettings() {
@@ -84,6 +128,21 @@ export class LoyaltyService {
     await manager.save(account);
     await manager.save(LoyaltyTransactionEntity, manager.create(LoyaltyTransactionEntity, {
       clientId: order.clientId, pointsDelta: points, reason: `Commande payée ${order.reference}`, orderId: order.id,
+    }));
+  }
+
+  /** Reverse a loyalty award on a full in-person refund. Reject if points were spent. */
+  async reverseForRefund(manager: EntityManager, order: OrderEntity) {
+    if (!order.clientId) return;
+    const awarded = await manager.findOne(LoyaltyTransactionEntity, { where: { orderId: order.id } });
+    if (!awarded || awarded.pointsDelta <= 0) return;
+    const account = await manager.findOne(LoyaltyAccountEntity, { where: { clientId: order.clientId }, lock: { mode: 'pessimistic_write' } });
+    if (!account || account.balance < awarded.pointsDelta) throw new ConflictException('Remboursement bloqué : les points de cette commande ont déjà été utilisés. Régularisation manuelle requise.');
+    account.balance -= awarded.pointsDelta;
+    await manager.save(account);
+    await manager.save(LoyaltyTransactionEntity, manager.create(LoyaltyTransactionEntity, {
+      clientId: order.clientId, pointsDelta: -awarded.pointsDelta,
+      reason: `Remboursement commande ${order.reference}`, orderId: null,
     }));
   }
 

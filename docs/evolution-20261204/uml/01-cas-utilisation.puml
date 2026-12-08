@@ -1,0 +1,64 @@
+@startuml
+left to right direction
+actor Administrateur
+actor Gérant
+actor Barista
+actor Client
+actor Visiteur
+rectangle SmartCafe {
+ usecase "Consulter le menu" as Menu
+ usecase "Gérer son compte" as Account
+ usecase "Vérifier e-mail" as Email
+ usecase "Vérifier téléphone" as Phone
+ usecase "Réserver une table" as Res
+ usecase "Vérifier une réservation par référence" as Ref
+ usecase "Passer une commande" as Cmd
+ usecase "Suivre une commande" as Track
+ usecase "Payer espèces ou carte" as Pay
+ usecase "Ajouter un pourboire" as Tip
+ usecase "Consulter / télécharger un reçu" as Receipt
+ usecase "Envoyer une réclamation" as Comp
+ usecase "Consulter les réponses" as CompReply
+ usecase "Recevoir des notifications" as Notif
+ usecase "Consulter les commandes" as Kitchen
+ usecase "Accepter / préparer / marquer prête" as Prep
+ usecase "Gérer réservations et tables" as Manage
+ usecase "Analyser la rentabilité des tables" as Stats
+ usecase "Traiter les réclamations" as HandleComp
+ usecase "Consulter paiements et pourboires" as Cash
+ usecase "Gérer utilisateurs et rôles" as Users
+ usecase "Gérer les paramètres" as Settings
+}
+Visiteur --> Menu
+Visiteur --> Email
+Visiteur --> Phone
+Visiteur --> Res
+Visiteur --> Ref
+Visiteur --> Cmd
+Visiteur --> Pay
+Visiteur --> Tip
+Visiteur --> Receipt
+Visiteur --> Comp
+Visiteur --> Notif
+Client --> Account
+Client --> Menu
+Client --> Email
+Client --> Res
+Client --> Cmd
+Client --> Track
+Client --> Pay
+Client --> Tip
+Client --> Receipt
+Client --> Comp
+Client --> CompReply
+Client --> Notif
+Barista --> Kitchen
+Barista --> Prep
+Gérant --> Manage
+Gérant --> Stats
+Gérant --> HandleComp
+Gérant --> Cash
+Administrateur --> Users
+Administrateur --> Settings
+note bottom of Phone : OTP SMS uniquement si un fournisseur est configuré.\nSinon le numéro est validé par format, sans preuve SMS.
+@enduml

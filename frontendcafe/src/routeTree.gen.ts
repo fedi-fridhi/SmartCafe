@@ -10,16 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BaristaRouteImport } from './routes/barista'
 import { Route as ClientRouteImport } from './routes/client'
 import { Route as ConnexionRouteImport } from './routes/connexion'
 import { Route as GerantRouteImport } from './routes/gerant'
 import { Route as MenuRouteImport } from './routes/menu'
 import { Route as ReservationRouteImport } from './routes/reservation'
 import { Route as ServeurRouteImport } from './routes/serveur'
+import { Route as SuiviRouteImport } from './routes/suivi'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BaristaRoute = BaristaRouteImport.update({
+  id: '/barista',
+  path: '/barista',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClientRoute = ClientRouteImport.update({
@@ -52,73 +59,92 @@ const ServeurRoute = ServeurRouteImport.update({
   path: '/serveur',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SuiviRoute = SuiviRouteImport.update({
+  id: '/suivi',
+  path: '/suivi',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/barista': typeof BaristaRoute
   '/client': typeof ClientRoute
   '/connexion': typeof ConnexionRoute
   '/gerant': typeof GerantRoute
   '/menu': typeof MenuRoute
   '/reservation': typeof ReservationRoute
   '/serveur': typeof ServeurRoute
+  '/suivi': typeof SuiviRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/barista': typeof BaristaRoute
   '/client': typeof ClientRoute
   '/connexion': typeof ConnexionRoute
   '/gerant': typeof GerantRoute
   '/menu': typeof MenuRoute
   '/reservation': typeof ReservationRoute
   '/serveur': typeof ServeurRoute
+  '/suivi': typeof SuiviRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/barista': typeof BaristaRoute
   '/client': typeof ClientRoute
   '/connexion': typeof ConnexionRoute
   '/gerant': typeof GerantRoute
   '/menu': typeof MenuRoute
   '/reservation': typeof ReservationRoute
   '/serveur': typeof ServeurRoute
+  '/suivi': typeof SuiviRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/barista'
     | '/client'
     | '/connexion'
     | '/gerant'
     | '/menu'
     | '/reservation'
     | '/serveur'
+    | '/suivi'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/barista'
     | '/client'
     | '/connexion'
     | '/gerant'
     | '/menu'
     | '/reservation'
     | '/serveur'
+    | '/suivi'
   id:
     | '__root__'
     | '/'
+    | '/barista'
     | '/client'
     | '/connexion'
     | '/gerant'
     | '/menu'
     | '/reservation'
     | '/serveur'
+    | '/suivi'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BaristaRoute: typeof BaristaRoute
   ClientRoute: typeof ClientRoute
   ConnexionRoute: typeof ConnexionRoute
   GerantRoute: typeof GerantRoute
   MenuRoute: typeof MenuRoute
   ReservationRoute: typeof ReservationRoute
   ServeurRoute: typeof ServeurRoute
+  SuiviRoute: typeof SuiviRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -128,6 +154,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/barista': {
+      id: '/barista'
+      path: '/barista'
+      fullPath: '/barista'
+      preLoaderRoute: typeof BaristaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/client': {
@@ -172,17 +205,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServeurRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/suivi': {
+      id: '/suivi'
+      path: '/suivi'
+      fullPath: '/suivi'
+      preLoaderRoute: typeof SuiviRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BaristaRoute: BaristaRoute,
   ClientRoute: ClientRoute,
   ConnexionRoute: ConnexionRoute,
   GerantRoute: GerantRoute,
   MenuRoute: MenuRoute,
   ReservationRoute: ReservationRoute,
   ServeurRoute: ServeurRoute,
+  SuiviRoute: SuiviRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

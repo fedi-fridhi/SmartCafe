@@ -1,13 +1,15 @@
-import { IsInt, IsArray, IsString, ValidateNested, Min } from 'class-validator';
+import { IsInt, IsArray, IsString, IsOptional, IsIn, ValidateNested, Min, ArrayMinSize, ArrayMaxSize, Max, MaxLength, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class OrderLineDto {
   @IsString() productId: string;
-  @IsInt() @Min(1) quantity: number;
+  @IsInt() @Min(1) @Max(99) quantity: number;
+  @IsOptional() @IsIn(['standard', 'lait_avoine', 'caramel', 'chocolat']) option?: 'standard' | 'lait_avoine' | 'caramel' | 'chocolat';
 }
 
 export class CreateOrderDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(100) guestName?: string;
   @IsInt() @Min(1) tableId: number;
-  @IsArray() @ValidateNested({ each: true }) @Type(() => OrderLineDto)
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => OrderLineDto)
   items: OrderLineDto[];
 }

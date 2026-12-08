@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { EmailModule } from '../email/email.module.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtCookieGuard } from './jwt-cookie.guard.js';
@@ -23,6 +25,7 @@ import { OptionalJwtCookieGuard } from './optional-jwt-cookie.guard.js';
 @Module({
   imports: [
     TypeOrmModule.forFeature([UserEntity]),
+    EmailModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -33,7 +36,7 @@ import { OptionalJwtCookieGuard } from './optional-jwt-cookie.guard.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtCookieGuard, RolesGuard, OptionalJwtCookieGuard],
-  exports: [AuthService, JwtCookieGuard, RolesGuard, OptionalJwtCookieGuard, JwtModule],
+  providers: [AuthService, EmailVerificationService, JwtCookieGuard, RolesGuard, OptionalJwtCookieGuard],
+  exports: [AuthService, EmailVerificationService, JwtCookieGuard, RolesGuard, OptionalJwtCookieGuard, JwtModule],
 })
 export class AuthModule {}

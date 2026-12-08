@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS `reservations` (
   `reference`       VARCHAR(32) NOT NULL,
   `visitor_name`    VARCHAR(100) NOT NULL,
   `email`           VARCHAR(255) NOT NULL,
-  `phone`           VARCHAR(30) NOT NULL,
+  `phone`           VARCHAR(30) NULL DEFAULT NULL,
   `starts_at`       DATETIME NOT NULL,
   `duration_minutes` SMALLINT UNSIGNED NOT NULL DEFAULT 90,
   `party_size`      SMALLINT UNSIGNED NOT NULL,

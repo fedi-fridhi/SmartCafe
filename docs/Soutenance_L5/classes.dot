@@ -1,0 +1,25 @@
+digraph SmartCafeClasses {
+ graph [label="SmartCafé — Diagramme de classes (vue métier)", labelloc=t, fontsize=22, fontname="DejaVu Sans", bgcolor="#FFF9F1", ranksep=.8, nodesep=.55, splines=polyline];
+ node [shape=record, fontname="DejaVu Sans", fontsize=12, color="#9B7453", style="filled", fillcolor="#FFFDF9"];
+ edge [arrowhead=none,color="#74513C",penwidth=1.2,fontname="DejaVu Sans", fontsize=9];
+ User [label="{User|id: number\nemail: string\nrole: enum}"];
+ Order [label="{Order|reference: string\nstatus: enum\ntotal: decimal}"];
+ Table [label="{CafeTable|id: number\ncapacity: number\nstatus: enum}"];
+ Reservation [label="{Reservation|visitorName: string\nstartsAt: date\nstatus: enum}"];
+ Item [label="{OrderItem|productId: string\nunitPrice: decimal\nquantity: number}"];
+ Product [label="{Product|name: string\nprice: decimal\nimage: string}"];
+ Pay [label="{PaymentRecord|amount: decimal\nkind: enum}"];
+ Loyalty [label="{LoyaltyAccount|clientId: number\nbalance: number}"];
+ Tx [label="{LoyaltyTransaction|pointsDelta: number\nreason: string}"];
+ Reward [label="{LoyaltyReward|name: string\npointsCost: number}"];
+ User -> Order [label="0..* commandes"];
+ User -> Reservation [label="0..* réservations"];
+ User -> Loyalty [label="0..1 compte"];
+ User -> Tx [label="0..* mouvements"];
+ Table -> Order [label="0..*"];
+ Table -> Reservation [label="0..*"];
+ Order -> Item [label="1..*"];
+ Item -> Product [label="réf. produit"];
+ Order -> Pay [label="0..*"];
+ Loyalty -> Reward [style=dashed,label="échanges via API"];
+}

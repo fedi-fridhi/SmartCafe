@@ -1,0 +1,69 @@
+@startuml
+class User {
+ id
+ email unique
+ name
+ role : admin|gerant|barista|serveur|client
+}
+class UserEmailVerification
+class GuestEmailVerification
+class CafeTable {
+ occupiedSince
+}
+class TableOccupancySession
+class Reservation {
+ reference SC-xxxx
+ guestClaimHash
+}
+class Order {
+ status PENDING..PAID|CANCELLED
+}
+class OrderItem {
+ unitPrice
+ unitCost
+}
+class Product {
+ price
+ costPrice
+}
+class PaymentRecord {
+ amount
+ tip
+ method
+ requestKey
+ tpeReference
+}
+class TpePaymentRequest {
+ reference
+ method : CASH|CARD_TPE
+ initialAmount
+ tipAmount
+ totalAmount
+ tpeReference
+ status : PENDING|COMPLETED|FAILED|CANCELLED|REFUNDED
+}
+class Notification {
+ eventKey unique
+ recipientUserId
+ recipientRole : gerant|barista|null
+}
+class Complaint
+class ComplaintReply
+User "1" -- "0..1" UserEmailVerification
+User "0..1" -- "*" Reservation
+User "0..1" -- "*" Order
+User "0..1" -- "*" Notification
+CafeTable "1" -- "*" Reservation
+CafeTable "1" -- "*" Order
+CafeTable "1" -- "*" TableOccupancySession
+Order "1" -- "*" OrderItem
+Product "1" -- "*" OrderItem
+Order "1" -- "*" PaymentRecord
+Order "0..1" -- "*" TpePaymentRequest
+Complaint "0..1" -- User
+Complaint "0..1" -- Reservation
+Complaint "0..1" -- Order
+Complaint "1" -- "*" ComplaintReply
+GuestEmailVerification ..> Reservation
+note bottom: MySQL/RDS reste la source de vérité. Redis cache le catalogue, pas les paiements ni les réservations.
+@enduml

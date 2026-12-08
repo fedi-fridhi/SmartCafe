@@ -8,10 +8,10 @@ import { roleLabels } from "@/data/mock";
 export function DemoBanner() {
   const { productsLoading, productsError, reloadProducts } = useStore();
   const status = productsError
-    ? `Produits : API inaccessible (${productsError}).`
-    : productsLoading
-      ? "Produits : chargement depuis NestJS…"
-      : "Produits : catalogue NestJS.";
+    ? "Le menu est temporairement indisponible."
+    : productsLoading ? "Nous préparons notre carte…" : "La carte est prête";
+
+  if (!productsError && !productsLoading) return null;
   return (
     <div className="bg-espresso px-4 py-1.5 text-center text-xs text-espresso-foreground">
       {status}
@@ -25,23 +25,24 @@ export function DemoBanner() {
 }
 
 export function SiteHeader() {
-  const { role, logout, cart } = useStore();
+  const { role, logout, cart, authLoading } = useStore();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const count = cart.reduce((s, l) => s + l.qty, 0);
-  const space = role === "client" ? "/client" : role === "serveur" ? "/serveur" : role === "gerant" ? "/gerant" : null;
+  const space = role === "client" ? "/client" : role === "serveur" ? "/serveur" : role === "barista" ? "/barista" : role === "admin" || role === "gerant" ? "/gerant" : null;
 
   const links = (
     <>
       <Link to="/" className="hover:text-accent" activeOptions={{ exact: true }} activeProps={{ className: "text-accent" }} onClick={() => setOpen(false)}>Accueil</Link>
       <Link to="/menu" className="hover:text-accent" activeProps={{ className: "text-accent" }} onClick={() => setOpen(false)}>Menu{count > 0 && ` (${count})`}</Link>
-      <Link to="/reservation" className="hover:text-accent" activeProps={{ className: "text-accent" }} onClick={() => setOpen(false)}>Réserver</Link>
+      {!authLoading && !role && <Link to="/suivi" className="hover:text-accent" activeProps={{ className: "text-accent" }} onClick={() => setOpen(false)}>Suivi</Link>}
+      {!authLoading && (role === null || role === "client") && <Link to="/reservation" className="hover:text-accent" activeProps={{ className: "text-accent" }} onClick={() => setOpen(false)}>Réserver</Link>}
       {space && <Link to={space} className="hover:text-accent" activeProps={{ className: "text-accent" }} onClick={() => setOpen(false)}>Espace {roleLabels[role!]}</Link>}
     </>
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-primary/10 bg-background/90 shadow-sm backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link to="/" className="flex items-center gap-2">
           <Coffee className="h-6 w-6 text-accent" />

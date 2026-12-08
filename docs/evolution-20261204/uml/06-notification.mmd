@@ -1,0 +1,9 @@
+sequenceDiagram
+  participant API as NestJS
+  participant DB as MySQL
+  participant IO as Socket.IO
+  participant User as Client/Staff
+  API->>DB: INSERT notifications (eventKey unique)
+  API->>IO: event métier + notification.created (rooms user/role)
+  User->>API: GET unread-count / PATCH read-all
+  Note over IO: Redis adapter si REDIS_URL est défini

@@ -1,0 +1,99 @@
+TAP version 13
+# (node:1384) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:1384) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///mnt/data/smartcafe_work/SmartCafe_V25/backend/src/shared/security-utils.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /mnt/data/smartcafe_work/SmartCafe_V25/backend/package.json.
+# Subtest: email normalization across roles
+ok 1 - email normalization across roles
+  ---
+  duration_ms: 1.786737
+  type: 'test'
+  ...
+# Subtest: duplicate DB error detection
+ok 2 - duplicate DB error detection
+  ---
+  duration_ms: 0.156615
+  type: 'test'
+  ...
+# Subtest: generated OTP format including leading zero support
+ok 3 - generated OTP format including leading zero support
+  ---
+  duration_ms: 0.513089
+  type: 'test'
+  ...
+# Subtest: OTP hash bound to recipient, account and secret
+ok 4 - OTP hash bound to recipient, account and secret
+  ---
+  duration_ms: 0.804075
+  type: 'test'
+  ...
+# Subtest: missing secret rejects hashing
+ok 5 - missing secret rejects hashing
+  ---
+  duration_ms: 0.274131
+  type: 'test'
+  ...
+# Subtest: valid booking in Tunis opening hours
+ok 6 - valid booking in Tunis opening hours
+  ---
+  duration_ms: 13.022747
+  type: 'test'
+  ...
+# Subtest: past and invalid dates rejected
+ok 7 - past and invalid dates rejected
+  ---
+  duration_ms: 0.194622
+  type: 'test'
+  ...
+# Subtest: before opening rejected
+ok 8 - before opening rejected
+  ---
+  duration_ms: 0.257496
+  type: 'test'
+  ...
+# Subtest: closing boundary and after closing
+ok 9 - closing boundary and after closing
+  ---
+  duration_ms: 0.579578
+  type: 'test'
+  ...
+# Subtest: timezone conversion honors UTC
+ok 10 - timezone conversion honors UTC
+  ---
+  duration_ms: 0.603595
+  type: 'test'
+  ...
+# Subtest: max lead time
+ok 11 - max lead time
+  ---
+  duration_ms: 0.275523
+  type: 'test'
+  ...
+# Subtest: invalid durations
+ok 12 - invalid durations
+  ---
+  duration_ms: 0.123525
+  type: 'test'
+  ...
+# Subtest: invalid policy does not silently disable validation
+ok 13 - invalid policy does not silently disable validation
+  ---
+  duration_ms: 0.097617
+  type: 'test'
+  ...
+# Subtest: phone format
+ok 14 - phone format
+  ---
+  duration_ms: 0.17295
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 130.526584

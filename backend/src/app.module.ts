@@ -12,12 +12,14 @@ import { ReservationsModule } from './reservations/reservations.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { ClientModule } from './client/client.module.js';
 import { LoyaltyModule } from './loyalty/loyalty.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { LiveModule } from './live/live.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: join(__dirname, '..', '.env'),
+      envFilePath: typeof __dirname === 'string' ? join(__dirname, '..', '.env') : join(process.cwd(), '.env'),
     }),
 
     TypeOrmModule.forRootAsync({
@@ -32,6 +34,7 @@ import { LoyaltyModule } from './loyalty/loyalty.module.js';
         database: cfg.get<string>('DB_DATABASE', 'smartcafe_db'),
         autoLoadEntities: true,
         synchronize: false,
+        extra: { connectionLimit: Number(cfg.get("DB_POOL_SIZE", 10)), queueLimit: 100 },
       }),
     }),
 
@@ -43,6 +46,8 @@ import { LoyaltyModule } from './loyalty/loyalty.module.js';
     OrdersModule,
     ClientModule,
     LoyaltyModule,
+    NotificationsModule,
+    LiveModule,
   ],
   controllers: [AppController],
   providers: [AppService],

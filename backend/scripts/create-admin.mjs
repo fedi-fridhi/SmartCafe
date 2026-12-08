@@ -83,7 +83,7 @@ if (existing.length > 0) {
 
 // Saisie des informations
 const name  = await readLine('Nom complet du Gérant : ');
-const email = await readLine('Adresse e-mail        : ');
+const email = (await readLine('Adresse e-mail        : ')).trim().toLowerCase();
 
 if (!name || !email || !email.includes('@')) {
   console.error('❌ Nom ou e-mail invalide.');

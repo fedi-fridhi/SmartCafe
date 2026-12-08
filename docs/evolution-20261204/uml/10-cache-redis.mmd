@@ -1,0 +1,30 @@
+sequenceDiagram
+  participant API as ProductsService / OrdersService
+  participant CC as CatalogCache
+  participant R as Redis / ElastiCache (:6379)
+  participant DB as Amazon RDS MySQL (:3306)
+
+  alt Lecture catalogue (GET /api/products)
+    API->>CC: read(loadFromMySQL)
+    alt Redis disponible
+      CC->>R: GET generation + GET generation:version
+      alt Cache HIT
+        R-->>CC: JSON produits
+        CC-->>API: Retourne cache sans requête RDS
+      else Cache MISS
+        R-->>CC: null
+        CC->>DB: SELECT * FROM products
+        DB-->>CC: Liste produits
+        CC->>R: SET key JSON EX CATALOG_CACHE_TTL_SECONDS
+        CC-->>API: Retourne liste produits
+      end
+    else Redis indisponible ou erreur réseau
+      CC->>DB: Fallback transparent vers MySQL
+      DB-->>CC: Liste produits
+      CC-->>API: Retourne liste produits
+    end
+  else Mutation (création/modif produit ou commande)
+    API->>DB: Transaction MySQL (source de vérité)
+    API->>CC: invalidate()
+    CC->>R: SET generation = randomUUID()
+  end

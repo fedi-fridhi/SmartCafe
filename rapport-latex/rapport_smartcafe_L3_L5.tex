@@ -1,0 +1,244 @@
+\documentclass[11pt,a4paper,oneside]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern,microtype,geometry,graphicx,xcolor,booktabs,longtable,array,tabularx,fancyhdr,hyperref,listings,enumitem,float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\geometry{margin=2.4cm}
+\definecolor{bleu}{HTML}{15324D}
+\definecolor{turquoise}{HTML}{138A84}
+\definecolor{gris}{HTML}{4F5F6A}
+\hypersetup{colorlinks=true,linkcolor=bleu,urlcolor=turquoise,pdftitle={SmartCafe - Rapport de progression L3 vers L5},pdfauthor={Equipe SmartCafe}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small SmartCafé — Infrastructure AWS et Terraform}\fancyhead[R]{\small L3 $\rightarrow$ L5}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.6em,itemsep=2pt}
+\lstdefinestyle{terraform}{basicstyle=\ttfamily\footnotesize,keywordstyle=\color{bleu}\bfseries,commentstyle=\color{gris},breaklines=true,frame=single,rulecolor=\color{gray!30},backgroundcolor=\color{gray!4},showstringspaces=false,columns=fullflexible}
+\lstset{style=terraform}
+\newcommand{\etat}[1]{\textbf{#1}}
+\begin{document}
+\begin{titlepage}
+\centering
+{\small République tunisienne\\Ministère de l'Enseignement supérieur et de la Recherche scientifique\\[0.4cm]Private Higher School of Technologies and Engineering — TEK-UP University\par}
+\vspace{2.1cm}
+{\color{turquoise}\rule{0.7\textwidth}{2pt}\par}\vspace{0.6cm}
+{\Huge\bfseries SmartCafé\par}\vspace{0.3cm}
+{\LARGE Rapport de progression\par}\vspace{0.3cm}
+{\Large Architecture AWS trois tiers\par}
+{\Large \textbf{Terraform : du Livrable L3 au Livrable L5}\par}
+\vspace{0.6cm}{\color{turquoise}\rule{0.7\textwidth}{2pt}\par}
+\vspace{1.4cm}
+\textbf{Module :} Déploiement d'une infrastructure sur AWS\\[0.2cm]
+\textbf{Filière :} ING-4-CIM\\[0.5cm]
+\textbf{Équipe (selon le rapport initial) :}\\
+Mohamed Aziz Cherif \textbullet\ Yassine Torkhani \textbullet\ Fedi Fridhi\\
+Eya Tlili \textbullet\ Lassade Mrabet
+\vfill
+\textbf{Année universitaire 2026--2027}\\
+\small Édition révisée — 1 décembre 2026\\
+\textit{Ce document distingue les éléments codés des déploiements effectivement vérifiés.}
+\end{titlepage}
+\pagenumbering{roman}\tableofcontents\listoffigures\clearpage\pagenumbering{arabic}
+\chapter*{Introduction générale}\addcontentsline{toc}{chapter}{Introduction générale}
+SmartCafé est une application de gestion de café combinant la consultation des produits, les commandes et leur suivi, la réservation de tables, les opérations du personnel et la fidélité. Le module évalue avant tout la \textbf{qualité de l'infrastructure} qui porte cette application : automatisation, cloisonnement, sauvegardes, sécurité, reproductibilité, exploitation et coût.
+
+La première version fournie, \texttt{SmartCafe-main.zip}, contient une infrastructure Terraform \textbf{L3} : VPC, sous-réseaux publics et privés, règles de pare-feu et instance EC2 affichant une page de démonstration. La version de travail \textbf{L5} ajoute la chaîne applicative, un Application Load Balancer, RDS MySQL privé, Amazon S3 et des procédures de sauvegarde/restauration. Ce rapport reprend la structure du rapport initial \texttt{docs/deployment\_project.pdf}, en corrigeant notamment la confusion entre architecture \emph{proposée}, configuration \emph{écrite} et déploiement \emph{démontré}.
+
+\textbf{État des preuves au 1er décembre 2026 :} sources Terraform et application disponibles ; aucune capture d'un \texttt{terraform apply} réussi, d'une restauration RDS complète ni d'une reconstruction intégrale n'est fournie dans les sources examinées. Ces opérations figurent comme \emph{tests à exécuter}, et non comme réalisations acquises.
+
+\chapter{Présentation, besoins et méthode Scrum}
+\section{Contexte et objectifs}
+L'objectif est de déployer une charge de travail web trois tiers sur AWS Academy Learner Lab, uniquement dans la région \texttt{us-east-1}, en conservant une infrastructure décrite dans Terraform et un historique de contributions. Le cahier des charges communiqué impose notamment la sauvegarde des données, une segmentation des sous-réseaux, la possibilité de reconstituer l'infrastructure et la maîtrise du budget (crédit pédagogique limité).
+
+\section{Acteurs de SmartCafé}
+\begin{tabularx}{\textwidth}{@{}p{3cm}X@{}}\toprule
+\textbf{Acteur}&\textbf{Actions applicatives attendues}\\\midrule
+Visiteur / Client & Consulter le menu, commander, réserver, retrouver un suivi avec nom complet et code privé ; consulter son historique si connecté.\\
+Barista & Voir les commandes à préparer et mettre à jour l'état de préparation.\\
+Serveur & Servir les commandes prêtes, enregistrer les encaissements et la monnaie à rendre.\\
+Gérant & Administrer les produits, tables, réservations, personnel et opérations du café.\\\bottomrule
+\end{tabularx}
+
+\section{Scrum : rôles et organisation à valider}
+L'enseignant demande l'attribution des rôles Product Owner, Scrum Master et équipe de développement. \textbf{Les noms associés aux rôles et les sprints réellement terminés ne sont pas prouvés par les archives transmises}. Avant la soutenance, compléter la fiche suivante à partir des comptes rendus du groupe.
+\begin{center}\begin{tabular}{ll}\toprule Rôle & Responsable réel à renseigner \\\midrule Product Owner & \rule{7cm}{0.4pt}\\ Scrum Master & \rule{7cm}{0.4pt}\\ Équipe de développement & \rule{7cm}{0.4pt}\\\bottomrule\end{tabular}\end{center}
+\section{Product Backlog proposé}
+\small
+\begin{longtable}{@{}p{1.0cm}p{8.2cm}p{1.6cm}p{1.5cm}@{}}\toprule ID&User Story&Priorité&Points\ \\ \midrule\endfirsthead\toprule ID&User Story&Priorité&Points\\\midrule\endhead
+US01&En tant que client, je veux consulter les produits du café.&Haute&3\\
+US02&En tant que visiteur, je veux réserver une table puis vérifier ma réservation.&Haute&5\\
+US03&En tant que client, je veux passer et suivre une commande.&Haute&5\\
+US04&En tant que Barista, je veux mettre à jour la préparation.&Haute&5\\
+US05&En tant que Serveur, je veux enregistrer un paiement partiel ou total.&Haute&5\\
+US06&En tant que Gérant, je veux administrer produits, tables et réservations.&Haute&8\\
+US07&En tant que client, je veux visualiser mes points de fidélité.&Moyenne&5\\
+US08&En tant qu'administrateur, je veux déployer l'infrastructure par Terraform.&Haute&8\\
+US09&En tant qu'administrateur, je veux sauvegarder et restaurer les données RDS.&Haute&5\\
+US10&En tant que Gérant, je veux utiliser S3 pour les photos de produits.&Haute&5\\\bottomrule
+\end{longtable}\normalsize
+\textit{Estimations proposées pour préparer la soutenance ; remplacer par le backlog et l'état réel des sprints du groupe.}
+
+\chapter{Analyse et conception de SmartCafé}
+\section{Architecture applicative}
+Le frontend est développé en React/TypeScript ; l'API REST en NestJS ; la persistance relationnelle repose sur MySQL. Les acteurs métier n'accèdent pas directement à la base : leur navigateur appelle l'API, qui valide les autorisations et interroge la couche de persistance.
+\section{Diagrammes UML}
+\begin{figure}[H]\centering\includegraphics[width=0.96\textwidth,height=0.65\textheight,keepaspectratio]{figures/cas_utilisation.png}\caption{Diagramme des cas d'utilisation — version du dossier de soutenance L5}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth,height=0.64\textheight,keepaspectratio]{figures/classes.png}\caption{Diagramme de classes — version du dossier de soutenance L5}\end{figure}
+Les sources modifiables \texttt{cas\_utilisation.puml} et \texttt{classes.puml} sont conservées dans \texttt{docs/Soutenance\_L5/}. Les liens exacts entre classes doivent rester cohérents avec les entités TypeORM utilisées au moment de la démonstration.
+
+\chapter{Historique : livrable Terraform L3}
+\section{Ressources présentes dans le projet initial}
+\begin{tabularx}{\textwidth}{@{}p{4.4cm}X@{}}\toprule Élément&Implémentation relevée dans \texttt{SmartCafe-main.zip}\\\midrule
+VPC & \texttt{aws\_vpc.smartcafe} ; plage \texttt{10.0.0.0/16}.\\
+Sous-réseaux & Deux publics : \texttt{10.0.1.0/24}, \texttt{10.0.2.0/24} ; deux privés : \texttt{10.0.11.0/24}, \texttt{10.0.12.0/24}.\\
+Routage & Une Internet Gateway pour les subnets publics ; subnets privés limités à la route locale.\\
+Security Groups & HTTP port 80 autorisé uniquement depuis une IP /32 configurée.\\
+EC2 & Amazon Linux 2023, page de démonstration servie par Python HTTP sur port 80.\\
+Terraform & Provider AWS v5, variables, outputs et scripts PowerShell \texttt{init/plan/apply/destroy}.\\\bottomrule
+\end{tabularx}
+\section{Limites du L3}
+La page fournie dans \texttt{user-data.sh} indique explicitement qu'il s'agit d'une \textbf{démonstration d'infrastructure}, et non du vrai frontend/backend SmartCafé. Il n'y a ni RDS, ni restauration, ni intégration S3 dans cette configuration L3. Le dossier \texttt{historique-L3} du pack corrigé conserve les sources d'origine à titre de preuve d'évolution ; il ne remplace pas le L5.
+
+\chapter{Architecture cible et implémentation Terraform L5}
+\section{Découpage réseau et flux}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[>=Latex,node distance=8mm, every node/.style={font=\footnotesize,align=center},box/.style={draw=bleu,rounded corners,fill=blue!4,minimum width=4.4cm,minimum height=0.75cm}]
+\node[box] (internet) {Navigateur client / IP autorisée};
+\node[box,below=of internet] (alb) {ALB public (HTTP 80)\\2 sous-réseaux publics};
+\node[box,below=of alb] (app) {EC2 applicative privée\\Nginx :8080 + React + NestJS};
+\node[box,below left=13mm and 6mm of app,minimum width=3.6cm] (rds) {RDS MySQL privé :3306\\2 subnets de données};
+\node[box,below right=13mm and 6mm of app,minimum width=3.6cm] (s3) {S3 privé\\Photos + archive de déploiement};
+\node[box,right=18mm of app,minimum width=2.8cm] (nat) {NAT EC2 publique\\Sortie Internet};
+\draw[->,thick] (internet)--(alb);\draw[->,thick] (alb)--(app);\draw[->,thick] (app)--(rds);\draw[<->,thick] (app)--(s3);\draw[->,thick] (app)--(nat);
+\end{tikzpicture}
+\caption{Schéma logique du L5 écrit dans Terraform — pas un constat d'exécution AWS}\end{figure}
+Le code L5 choisit le réseau \texttt{10.20.0.0/16} et six sous-réseaux, répartis entre deux zones de disponibilité : deux publics, deux privés applicatifs et deux privés de données. L'ALB se trouve dans les sous-réseaux publics. Une seule EC2 applicative est créée dans le premier subnet privé : ce point \textbf{ne garantit pas encore la tolérance à la perte d'une instance} requise au niveau final.
+
+\section{Rôle des fichiers Terraform}
+\begin{tabularx}{\textwidth}{@{}p{4cm}X@{}}\toprule Fichier&Rôle vérifié dans les sources\\\midrule
+\texttt{versions.tf}&Versions Terraform / providers AWS et random.\\
+\texttt{variables.tf}&Région \texttt{us-east-1}, types des instances, IP de démonstration, secrets, backup.\\
+\texttt{network.tf}&VPC, routage, subnets, Security Groups, NAT Instance.\\
+\texttt{data.tf}&RDS, subnet group privé, sauvegardes, S3 et archive de déploiement.\\
+\texttt{app.tf}&ALB, target group, EC2 privée et template de bootstrap.\\
+\texttt{outputs.tf}&DNS ALB, endpoint RDS privé, buckets S3 et identifiants AWS.\\
+\texttt{cloud-init-app.sh.tftpl}&Installation et démarrage de l'application et initialisation du schéma.\\\bottomrule
+\end{tabularx}
+
+\section{RDS et segmentation}
+\begin{lstlisting}[language={},caption={Extrait significatif de data.tf}]
+resource "aws_db_instance" "mysql" {
+  engine                  = "mysql"
+  publicly_accessible     = false
+  storage_encrypted       = true
+  db_subnet_group_name    = aws_db_subnet_group.private.name
+  vpc_security_group_ids  = [aws_security_group.db.id]
+  backup_retention_period = var.backup_retention_days
+}
+\end{lstlisting}
+L'accès réseau à MySQL est limité au port 3306 depuis le Security Group de l'application. Les sous-réseaux de données n'ont pas de route par défaut vers une passerelle Internet ou NAT. L'existence de deux subnets RDS dans le subnet group ne signifie \textbf{pas} que la base fonctionne en Multi-AZ : \texttt{multi\_az=false} dans cette version.
+
+\section{Stockage S3 et usages réels}
+Le code distingue un bucket \emph{photos} et un bucket \emph{déploiement}. Les accès publics aux deux buckets sont bloqués ; le bucket photos active le versionnement et le chiffrement au repos. Pour valider l'usage métier de S3, il faut importer une photo depuis le Gérant puis montrer l'objet créé et son affichage via l'API, avec les permissions IAM adéquates.
+
+\chapter{Sauvegarde, restauration et reconstruction}
+\section{Sauvegardes automatiques RDS}
+Le paramètre \texttt{backup\_retention\_period} vaut par défaut un jour. La fenêtre de sauvegarde est définie dans le Terraform L5. L'activation de ces paramètres constitue une \emph{configuration de sauvegarde} ; il faut vérifier les valeurs sur une instance RDS réellement créée.
+
+\section{Démonstration de restauration (à exécuter sur AWS)}
+\begin{enumerate}
+\item Créer une donnée témoin dans SmartCafé, par exemple un produit de test avec une valeur reconnaissable.
+\item Créer puis attendre un snapshot RDS, avec \texttt{06-creer-snapshot.ps1}.
+\item Restaurer le snapshot vers une \textbf{nouvelle instance RDS privée}, avec \texttt{03-snapshot-restore.ps1}.
+\item Depuis une EC2 autorisée, se connecter à la base restaurée, exécuter une requête de contrôle et retrouver la donnée témoin.
+\item Enregistrer les captures d'écran des paramètres RDS, de la restauration et du résultat SQL ; nettoyer l'instance de test après validation et sauvegarde.
+\end{enumerate}
+Les sauvegardes automatiques RDS ne doivent pas être confondues avec le stockage d'images dans le bucket S3 métier.
+
+\section{Reconstruction depuis zéro}
+Terraform permet de recréer l'infrastructure décrite, mais l'état et les données doivent être traités séparément. Procédure de preuve : sauvegarder les données et l'état, documenter le plan, détruire les ressources de démonstration autorisées, relancer \texttt{terraform init/plan/apply}, vérifier l'application, puis restaurer/importer le jeu de données tests. \textbf{Une reconstruction Terraform ne restitue pas d'elle-même les anciennes lignes MySQL.}
+
+\chapter{Sécurité, coûts et limites}
+\section{Mesures de protection présentes}
+Subnets privés, bases RDS non publiques, contrôle du port 3306 par Security Group, EBS et RDS chiffrés, buckets privés, restrictions d'accès HTTP par IP /32. La configuration révisée impose la région \texttt{us-east-1} dans la variable Terraform et ajoute des contrôles d'identité AWS. Le contenu sensible de \texttt{terraform.tfvars}, des fichiers d'état et de \texttt{.env} ne doit pas être publié dans Git.
+\section{Limites importantes}
+La solution L5 est \textbf{un prototype pédagogique} : HTTP sans TLS ; une seule EC2 applicative ; une seule NAT Instance ; RDS Single-AZ ; frontend Vite en mode développement ; secrets transportés par Terraform et \emph{user data} EC2. La reprise automatique après panne d'une instance applicative, l'observabilité opérationnelle et l'état Terraform distant partagé doivent encore être implémentés et prouvés pour satisfaire l'ensemble du projet semestriel.
+\section{Coûts et crédits AWS Academy}
+Le cahier des charges prévoit un crédit de 50 USD par étudiant. Un montant exact ne peut pas être annoncé sans les tarifs à la date et dans la région concernée, les quotas, le temps d'utilisation et le compte Academy. Les éléments à relever sont : ALB, EC2 applicative, EC2 NAT, RDS, stockage EBS, sauvegardes/snapshots et S3. Il faut enregistrer le crédit restant avant et après chaque séance et détruire les ressources facturées à l'heure conformément aux règles du module.
+
+\chapter{Plan de validation et soutenance}
+\section{Matrice de couverture des exigences L5}
+\small
+\begin{longtable}{@{}p{4.1cm}p{3.8cm}p{6.2cm}@{}}\toprule Exigence&État sur la base des sources&Preuve nécessaire\\\midrule\endfirsthead\toprule Exigence&État&Preuve nécessaire\\\midrule\endhead
+Scrum, backlog, sprints & Backlog proposé ; rôles/sprints à confirmer & Tableau Scrum daté et répartition réelle.\\
+Diagrammes UML & Sources PlantUML disponibles & Présenter les diagrammes à jour avec le code.\\
+Application 50\% & Fonctionnalités codées ; démonstration non observée & Parcours interactif réel, 4 rôles.\\
+RDS en subnet privé & Configuré dans Terraform & RDS \texttt{PubliclyAccessible=false}, subnet group et route tables.\\
+Segmentation réseau & Configurée & Montrer subnets, SG, routes et ports.\\
+Backups automatiques & Configurés & Paramètres RDS réels et backup disponible.\\
+Restauration RDS & Script fourni, non démontrée & Nouvelle instance + interrogation SQL concluante.\\
+S3 métier & Intégration codée, non démontrée & Import image Gérant, objet S3, lecture application.\\
+Reconstruction complète & Procédure décrite, non démontrée & Deux séries horodatées \texttt{apply} avec contrôles et données restaurées.\\\bottomrule
+\end{longtable}\normalsize
+\section{Programme proposé pour 15 minutes}
+\begin{tabularx}{\textwidth}{@{}p{2.4cm}X@{}}\toprule Durée&Contenu\\\midrule
+0:00--3:00 & Scrum, rôles, backlog et sprints réels.\\
+3:00--5:30 & UML : cas d'utilisation et classes.\\
+5:30--9:00 & Démonstration visiteur/client : produit, commande, suivi, réservation.\\
+9:00--11:30 & Démonstration Barista, Serveur et Gérant.\\
+11:30--15:00 & Terraform : réseau privé, RDS, sauvegarde/restauration, S3 et reconstruction.\\\bottomrule
+\end{tabularx}
+
+\chapter*{Conclusion générale}\addcontentsline{toc}{chapter}{Conclusion générale}
+Le passage du L3 au L5 de SmartCafé transforme une démonstration EC2 isolée en une architecture trois tiers décrite dans Terraform. Les fichiers révisés préservent le travail L3, ajoutent les composants L5 et documentent les scripts de preuve. La conformité complète doit désormais être établie \textbf{par exécution dans AWS Academy} : validation Terraform, application réellement fonctionnelle, données RDS privées, restauration réussie, stockage S3 observable et reconstruction reproductible. Les améliorations de résilience et d'exploitation restent à planifier conformément au cahier des charges.
+
+\appendix
+\chapter{Commandes de vérification à utiliser en soutenance}
+\begin{lstlisting}[language={},caption={Préparation et vérifications Terraform}]
+# PowerShell - depuis terraform-l5/
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan -out=smartcafe-l5.tfplan
+terraform apply smartcafe-l5.tfplan
+terraform output
+.\\scripts\\05-verifier-l5.ps1
+\end{lstlisting}
+\begin{lstlisting}[language={},caption={Vérifications RDS et sauvegardes}]
+aws rds describe-db-instances --db-instance-identifier smartcafe-l5-mysql --region us-east-1
+.\\scripts\\06-creer-snapshot.ps1
+.\\scripts\\03-snapshot-restore.ps1 -SnapshotId <id_reel>
+\end{lstlisting}
+\chapter{Sources de référence internes}
+\begin{itemize}
+\item Archive utilisateur \texttt{SmartCafe-main.zip}, dossier \texttt{SmartCafe\_L3\_Terraform/.../infra}.
+\item Rapport existant \texttt{SmartCafe-main/docs/deployment\_project.pdf}, 14 pages, source initial de la présentation du projet.
+\item Cahier des charges \texttt{Cahier\_des\_charges\_Projet\_Infra\_AWS\_FreeTier (1).docx} fourni dans l'espace de travail.
+\item Configuration Terraform L5 et documents \texttt{docs/Soutenance\_L5} de la version récente SmartCafé.
+\item Consignes de la prochaine séance communiquées par l'enseignant : Scrum, UML, démonstration fonctionnelle et données/sauvegardes L5.
+\end{itemize}
+
+\appendix
+\chapter{Corrections de cohérence et protocole de preuve}
+\section{Correction du schéma de commandes}
+L'entité TypeORM \texttt{OrderEntity} déclare un attribut \texttt{guestName} mappé sur
+\texttt{orders.guest\_name} (VARCHAR(100), nullable). Le schéma SQL de déploiement neuf
+ne comprenait pas cette colonne. Le script \texttt{terraform-l5/scripts/schema-nouvelle-base.sql}
+est corrigé dans le pack final : les nouvelles installations RDS possèdent la colonne.
+Une ancienne base non modifiée requiert la migration spécifique et sa sauvegarde préalable.
+\section{Grille des preuves de conformité L5}
+\begin{longtable}{p{4cm}p{9cm}}
+\toprule Exigence & Preuve vérifiable à fournir en soutenance \\\midrule
+RDS privé & Console AWS : \texttt{Public access = No}, groupe de sous-réseaux privé et règle du Security Group autorisant le 3306 uniquement depuis l'application.\\
+Sauvegarde automatique & Console RDS : rétention supérieure à zéro ; date de la dernière sauvegarde ; état \texttt{available}.\\
+Restauration & Identifiant snapshot, instance restaurée différente, requête SQL prouvant la présence d'une ligne de test, heure d'exécution.\\
+Usage réel S3 & Envoi d'une photo dans la page Gérant, requête HTTP réussie, objet présent sous \texttt{products/} dans le bucket privé.\\
+Reconstruction & Sorties datées de \texttt{terraform init/validate/plan/apply} après suppression contrôlée, puis vérification de l'application ; restauration des données distincte.\\
+\bottomrule
+\end{longtable}
+\section{Limites de validation}
+Les fichiers Terraform et scripts constituent une implémentation préparée, non une preuve d'application
+réussie dans AWS Academy. Les autorisations IAM, quotas, frais et disponibilité des ressources doivent
+être vérifiés dans le compte réel. Il faut préserver un backup vérifié avant tout \texttt{destroy}.
+
+\end{document}

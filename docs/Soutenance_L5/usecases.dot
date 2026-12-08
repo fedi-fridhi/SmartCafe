@@ -1,0 +1,24 @@
+digraph SmartCafeUseCases {
+ graph [label="SmartCafé — Cas d'utilisation", labelloc=t, fontsize=23, fontname="DejaVu Sans", bgcolor="#FFF9F1", ranksep="1.0", nodesep="0.6", splines=true];
+ node [fontname="DejaVu Sans", fontsize=12, color="#9B7453", style="filled", fillcolor="#FFFDF9"];
+ edge [color="#74513C", penwidth=1.2];
+ Visiteur [shape=box, label="Visiteur"];
+ Client [shape=box, label="Client inscrit"];
+ Barista [shape=box];
+ Serveur [shape=box]; Gerant [shape=box, label="Gérant"];
+ DevOps [shape=box, label="Équipe DevOps"];
+ Menu [shape=ellipse,label="Consulter menu"];
+ Reserve [shape=ellipse,label="Réserver table"];
+ Code [shape=ellipse,label="Suivre par nom + code"];
+ Order [shape=ellipse,label="Passer commande"];
+ Points [shape=ellipse,label="Consulter points"];
+ Prep [shape=ellipse,label="Préparer / marquer prête"];
+ Service [shape=ellipse,label="Servir"];
+ Payment [shape=ellipse,label="Encaisser"];
+ Manage [shape=ellipse,label="Gérer produits / tables"];
+ AWS [shape=ellipse,label="Terraform L5 / RDS / S3"];
+ Visiteur -> Menu;Visiteur -> Reserve;Visiteur -> Code;Visiteur -> Order;
+ Client -> Points;Client -> Reserve;Client -> Order;
+ Barista -> Prep;Serveur -> Service;Serveur -> Payment;
+ Gerant -> Manage;DevOps -> AWS;
+}

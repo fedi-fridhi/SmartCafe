@@ -10,6 +10,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { EmailVerificationService } from './email-verification.service.js';
+import { VerifyEmailDto } from './dto/verify-email.dto.js';
+import { checkGuestAttempts } from '../shared/guest-rate-limit.js';
+import { normalizeEmail } from '../shared/security-utils.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -22,15 +26,21 @@ const COOKIE_NAME = 'smartcafe_token';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService, private readonly verification: EmailVerificationService) {}
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   async register(
     @Body() dto: RegisterDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    checkGuestAttempts('register', req.ip ?? 'unknown', 10);
     const user = await this.authService.registerClient(dto);
+    if (this.verification.required) {
+      try { await this.verification.request(user); } catch { /* L'utilisateur peut renvoyer le code depuis l'écran de vérification. */ }
+      return {verificationRequired: true as const};
+    }
     const token = this.authService.createToken(user);
     res.cookie(COOKIE_NAME, token, {
       httpOnly: true,
@@ -55,9 +65,13 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    checkGuestAttempts('login-ip', req.ip ?? 'unknown', 60);
+    checkGuestAttempts('login-email', normalizeEmail(dto.email), 20);
     const user = await this.authService.validateCredentials(dto.email, dto.password);
+    await this.verification.assertVerified(user);
     const token = this.authService.createToken(user);
 
     res.cookie(COOKIE_NAME, token, {
@@ -76,6 +90,22 @@ export class AuthController {
    * POST /api/auth/logout
    * Efface le cookie côté serveur.
    */
+  @Post('email/request')
+  @HttpCode(HttpStatus.OK)
+  async requestEmail(@Body() dto: LoginDto, @Req() req: Request) {
+    checkGuestAttempts('email-request', req.ip ?? 'unknown', 30);
+    checkGuestAttempts('email-account', normalizeEmail(dto.email), 10);
+    return this.verification.request(await this.authService.validateCredentials(dto.email, dto.password));
+  }
+
+  @Post('email/verify')
+  @HttpCode(HttpStatus.OK)
+  async verifyEmail(@Body() dto: VerifyEmailDto, @Req() req: Request) {
+    checkGuestAttempts('email-verify', req.ip ?? 'unknown', 40);
+    checkGuestAttempts('email-verify-account', normalizeEmail(dto.email), 20);
+    return this.verification.verify(await this.authService.validateCredentials(dto.email, dto.password), dto.code);
+  }
+
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   logout(@Res({ passthrough: true }) res: Response) {

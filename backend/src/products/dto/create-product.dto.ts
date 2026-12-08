@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 
 export class CreateProductDto {
   @IsString()
@@ -14,12 +14,22 @@ export class CreateProductDto {
   @Min(0)
   price: number;
 
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  costPrice?: number | null;
+
   @IsEnum(['cafes', 'boissons', 'patisseries'])
   category: 'cafes' | 'boissons' | 'patisseries';
 
   @IsString()
   @MaxLength(255)
   image: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  stockQuantity?: number | null;
 
   @IsOptional()
   @IsBoolean()

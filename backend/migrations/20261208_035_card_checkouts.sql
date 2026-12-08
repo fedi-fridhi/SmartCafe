@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS card_checkouts (
+  reference CHAR(24) PRIMARY KEY,
+  request_key CHAR(36) NOT NULL UNIQUE,
+  order_id INT UNSIGNED NOT NULL,
+  amount DECIMAL(8,2) NOT NULL,
+  tip DECIMAL(8,2) NOT NULL,
+  pay_url VARCHAR(2048) NOT NULL,
+  status ENUM('PENDING','COMPLETED','FAILED') NOT NULL DEFAULT 'PENDING',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  INDEX ix_card_order(order_id,status),
+  FOREIGN KEY(order_id) REFERENCES orders(id)
+) ENGINE=InnoDB;

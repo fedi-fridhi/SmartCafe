@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import { Repository } from 'typeorm';
+import { EmailVerificationService } from './email-verification.service.js';
 import { UserEntity } from '../users/user.entity.js';
 import type { JwtPayload } from './jwt-cookie.guard.js';
 
@@ -12,6 +13,7 @@ export class OptionalJwtCookieGuard implements CanActivate {
     private readonly jwtService: JwtService,
     @InjectRepository(UserEntity)
     private readonly userRepo: Repository<UserEntity>,
+    private readonly verification: EmailVerificationService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -22,7 +24,7 @@ export class OptionalJwtCookieGuard implements CanActivate {
     try {
       const payload = this.jwtService.verify<JwtPayload>(token);
       const user = await this.userRepo.findOneBy({ id: payload.sub });
-      if (user?.active) (req as any).user = user;
+      if (user?.active && user.email === payload.email && await this.verification.isVerified(user)) (req as any).user = user;
     } catch {
       // An invalid optional cookie does not prevent public reservation access.
     }

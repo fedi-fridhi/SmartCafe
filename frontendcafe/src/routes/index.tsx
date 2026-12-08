@@ -19,6 +19,8 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { products, productsLoading, productsError } = useStore();
+  const featured = products.filter((product) => product.bestseller && product.available);
+  const showcased = (featured.length ? featured : products.filter((product) => product.available)).slice(0, 4);
   return (
     <>
       <section className="relative isolate overflow-hidden">
@@ -49,15 +51,16 @@ function Index() {
         ))}
       </section>
 
-      <section className="mx-auto max-w-6xl px-4">
+      <section className="mx-auto max-w-6xl px-4 pb-8">
         <div className="mb-6 flex items-end justify-between">
           <h2 className="text-4xl font-semibold">Nos incontournables</h2>
           <Link to="/menu" className="text-sm font-semibold text-accent">Tout le menu →</Link>
         </div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {productsLoading && <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-4">Chargement des produits depuis l'API…</p>}
+          {productsLoading && <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-4">Découverte de nos spécialités…</p>}
           {productsError && <p className="text-sm text-destructive sm:col-span-2 lg:col-span-4">Catalogue indisponible ({productsError}).</p>}
-          {!productsLoading && !productsError && products.filter((p) => p.bestseller).map((p) => <ProductCard key={p.id} product={p} />)}
+          {!productsLoading && !productsError && showcased.map((p) => <ProductCard key={p.id} product={p} />)}
+          {!productsLoading && !productsError && showcased.length === 0 && <div className="col-span-full rounded-[1.7rem] border border-dashed border-[#d8c2ab] bg-card p-10 text-center shadow-soft"><Coffee className="mx-auto mb-3 h-10 w-10 text-accent"/><h3 className="font-serif text-2xl font-semibold">Le menu arrive bientôt</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Les spécialités seront affichées ici dès que le gérant aura publié des produits disponibles.</p><Button asChild className="mt-5"><Link to="/menu">Explorer le menu</Link></Button></div>}
         </div>
       </section>
 

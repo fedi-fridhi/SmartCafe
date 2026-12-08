@@ -6,8 +6,10 @@ export interface Product {
   name: string;
   description: string;
   price: number;
+  costPrice?: number | null;
   category: ProductCategory;
   image: string;
   bestseller?: boolean;
   available: boolean;
+  stockQuantity: number | null;
 }

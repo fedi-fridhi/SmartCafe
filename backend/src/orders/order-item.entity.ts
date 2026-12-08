@@ -7,6 +7,7 @@ export class OrderItemEntity {
   @Column({ name: 'product_id', length: 10 }) productId: string;
   @Column({ name: 'product_name', length: 100 }) productName: string;
   @Column({ name: 'unit_price', type: 'decimal', precision: 6, scale: 2 }) unitPrice: number;
+  @Column({ name: 'unit_cost', type: 'decimal', precision: 6, scale: 2, nullable: true }) unitCost: number | null;
   @Column({ type: 'int', unsigned: true }) quantity: number;
   @Column({ name: 'line_total', type: 'decimal', precision: 8, scale: 2 }) lineTotal: number;
 }

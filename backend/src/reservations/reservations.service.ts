@@ -1,12 +1,19 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { randomBytes } from 'node:crypto';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createGuestCode, normalizeGuestCode } from '../shared/guest-code.js';
+import { DataSource, In, Repository } from 'typeorm';
 import { TableEntity } from '../tables/table.entity.js';
 import { CreateReservationDto } from './dto/create-reservation.dto.js';
+import { UpdateReservationDto } from './dto/update-reservation.dto.js';
 import { ReservationEntity, type ReservationStatus } from './reservation.entity.js';
 import type { ReservationProfile } from './reservation.types.js';
 import { EmailService } from '../email/email.service.js';
+import { NotificationEntity } from '../notifications/notification.entity.js';
+import { GuestVerificationService } from './guest-verification.service.js';
+import { bookingError, policyFromEnv, normalizePhone, validPhone } from './reservation-policy.js';
+import { normalizeEmail } from '../shared/security-utils.js';
+import { Logger } from '@nestjs/common';
 
 const BLOCKING_STATUSES = ['en_attente', 'confirmee'];
 
@@ -21,7 +28,6 @@ function toProfile(entity: ReservationEntity): ReservationProfile {
     reference: entity.reference,
     visitorName: entity.visitorName,
     email: entity.email,
-    phone: entity.phone,
     startsAt: entity.startsAt,
     durationMinutes: entity.durationMinutes,
     partySize: entity.partySize,
@@ -34,49 +40,123 @@ function toProfile(entity: ReservationEntity): ReservationProfile {
 
 @Injectable()
 export class ReservationsService {
+  private readonly logger = new Logger(ReservationsService.name);
   constructor(
     @InjectRepository(ReservationEntity)
     private readonly repo: Repository<ReservationEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly emailService: EmailService,
+    private readonly guestVerification: GuestVerificationService,
   ) {}
 
+  async expirePastPendingReservations(): Promise<number> {
+    const result = await this.dataSource.query(
+      `UPDATE reservations
+       SET status = 'annulee'
+       WHERE status = 'en_attente'
+         AND DATE_ADD(starts_at, INTERVAL duration_minutes MINUTE) <= ?`,
+      [new Date()],
+    );
+    return Number(result?.affectedRows ?? 0);
+  }
+
   async findAll(): Promise<ReservationProfile[]> {
+    await this.expirePastPendingReservations();
     const rows = await this.repo.find({ order: { startsAt: 'ASC', createdAt: 'ASC' } });
     return rows.map(toProfile);
   }
 
   async findForClient(clientId: number): Promise<ReservationProfile[]> {
+    await this.expirePastPendingReservations();
     const rows = await this.repo.find({ where: { clientId }, order: { startsAt: 'ASC', createdAt: 'ASC' } });
     return rows.map(toProfile);
   }
 
-  async cancelForClient(id: number, clientId: number): Promise<ReservationProfile> {
-    const reservation = await this.repo.findOneBy({ id, clientId });
-    if (!reservation) throw new NotFoundException(`Réservation ${id} introuvable`);
-    if (!['en_attente', 'confirmee'].includes(reservation.status)) {
-      throw new ConflictException('Cette réservation ne peut plus être annulée');
-    }
-    reservation.status = 'annulee';
-    return toProfile(await this.repo.save(reservation));
+  async findClientByReference(clientId: number, reference: string): Promise<ReservationProfile> {
+    const cleanRef = reference.trim().toUpperCase();
+    if (!/^SC-[A-Z0-9]{6,16}$/.test(cleanRef)) throw new NotFoundException('Réservation introuvable');
+    const reservation = await this.repo.findOneBy({ reference: cleanRef, clientId });
+    if (!reservation) throw new NotFoundException('Réservation introuvable');
+    return toProfile(reservation);
   }
 
-  async claimForClient(clientId: number, reference: string, email: string, phone: string): Promise<ReservationProfile> {
-    const reservation = await this.repo.findOneBy({ reference, email, phone, clientId: IsNull() });
-    if (!reservation) throw new NotFoundException('Réservation non trouvée ou déjà rattachée');
-    reservation.clientId = clientId;
-    return toProfile(await this.repo.save(reservation));
+  async cancelForClient(id: number, clientId: number): Promise<ReservationProfile> {
+    return this.dataSource.transaction(async manager => {
+      const reservation = await manager.findOne(ReservationEntity, { where: { id, clientId }, lock: { mode: 'pessimistic_write' } });
+      if (!reservation) throw new NotFoundException(`Réservation ${id} introuvable`);
+      if (!BLOCKING_STATUSES.includes(reservation.status) || reservation.startsAt.getTime() <= Date.now()) throw new ConflictException('Cette réservation ne peut plus être annulée');
+      reservation.status = 'annulee';
+      const saved = await manager.save(ReservationEntity, reservation);
+      await manager.save(NotificationEntity, manager.create(NotificationEntity, {
+        eventKey: `reservation.client.cancelled.${saved.id}`, kind: 'reservation_annulee',
+        title: 'Réservation annulée par le client', message: `Réservation ${saved.reference}`,
+        resourceId: saved.id, recipientUserId: null, readAt: null,
+      }));
+      return toProfile(saved);
+    });
+  }
+
+  private guestHash(code: string): string {
+    // La clé est celle du backend : on ne conserve jamais le code en clair dans MySQL.
+    const secret = process.env.JWT_SECRET;
+    if (!secret) throw new Error('JWT_SECRET doit être configuré');
+    return createHmac('sha256', secret).update(normalizeGuestCode(code)).digest('hex');
+  }
+
+  /** Recherche par code privé haché ; aucune référence ou adresse e-mail à retaper.
+   * Le nom complet est vérifié avant toute divulgation de statut. */
+  private async validGuestBooking(visitorName: string, code: string, manager = this.repo.manager) {
+    const hash = this.guestHash(code);
+    const name = visitorName.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr');
+    if (name.length < 2 || !(/^[A-F0-9]{10}$/.test(normalizeGuestCode(code)) || /^[A-HJ-NP-Z2-9]{10}$/.test(normalizeGuestCode(code)))) {
+      throw new NotFoundException('Nom ou code incorrect');
+    }
+    const reservation = await manager.findOne(ReservationEntity, { where: { guestClaimHash: hash } });
+    if (!reservation || !reservation.guestClaimHash ||
+        !timingSafeEqual(Buffer.from(reservation.guestClaimHash, 'hex'), Buffer.from(hash, 'hex')) ||
+        reservation.visitorName.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr') !== name) {
+      throw new NotFoundException('Nom ou code incorrect');
+    }
+    return reservation;
+  }
+
+  async verifyGuest(visitorName: string, code: string) {
+    const r = await this.validGuestBooking(visitorName, code);
+    if (r.clientId !== null) throw new NotFoundException('Nom ou code incorrect');
+    return { reference: r.reference, startsAt: r.startsAt, partySize: r.partySize, tableId: r.tableId, status: r.status };
+  }
+
+  async claimForClient(clientId: number, visitorName: string, code: string): Promise<ReservationProfile> {
+    return this.dataSource.transaction(async manager => {
+      const r = await this.validGuestBooking(visitorName, code, manager);
+      const reservation = await manager.findOne(ReservationEntity, { where: { id: r.id }, lock: { mode: 'pessimistic_write' } });
+      if (!reservation || (reservation.clientId !== null && reservation.clientId !== clientId)) {
+        throw new ConflictException('Cette réservation est déjà associée à un autre compte');
+      }
+      reservation.clientId = clientId;
+      const saved = await manager.save(reservation);
+      if (['confirmee', 'refusee', 'annulee', 'terminee'].includes(saved.status)) {
+        await manager.getRepository(NotificationEntity).upsert({
+          eventKey: `client.claim.${saved.id}.${saved.status}`,
+          kind: 'reservation_status', title: 'Statut de votre réservation',
+          message: `Réservation ${saved.reference} : ${saved.status}.`,
+          resourceId: saved.id, recipientUserId: clientId, readAt: null,
+        }, ['eventKey']);
+      }
+      return toProfile(saved);
+    });
   }
 
   async findAvailability(startsAtInput: string, partySizeInput: string): Promise<TableEntity[]> {
     const startsAt = this.parseStart(startsAtInput);
     const partySize = this.parsePositiveInteger(partySizeInput, 'Nombre de personnes');
+    this.validateSlot(startsAt, defaultDurationMinutes());
     const end = new Date(startsAt.getTime() + defaultDurationMinutes() * 60_000);
-    return this.dataSource.query(
-      `SELECT t.*
+    const rows: Array<{ id: number }> = await this.dataSource.query(
+      `SELECT t.id
        FROM cafe_tables t
-       WHERE t.status <> 'indisponible'
+       WHERE t.status <> 'indisponible' AND t.archived = 0
          AND t.capacity >= ?
          AND NOT EXISTS (
            SELECT 1 FROM reservations r
@@ -88,22 +168,33 @@ export class ReservationsService {
        ORDER BY t.table_number ASC`,
       [partySize, end, startsAt],
     );
+    if (!rows.length) return [];
+    return this.dataSource.getRepository(TableEntity).find({
+      where: { id: In(rows.map((row) => row.id)) },
+      order: { tableNumber: 'ASC' },
+    });
   }
 
-  async create(dto: CreateReservationDto, clientId: number | null = null): Promise<ReservationProfile> {
+  async create(dto: CreateReservationDto, clientId: number | null = null): Promise<ReservationProfile & { guestCode?: string }> {
     const startsAt = this.parseStart(dto.startsAt);
     const durationMinutes = dto.durationMinutes ?? defaultDurationMinutes();
+    this.validateSlot(startsAt, durationMinutes);
+    const visitorName = dto.visitorName.trim().replace(/\s+/gu, ' ');
+    if (visitorName.length < 2 || (clientId === null && !/^\S+ .+$/u.test(visitorName))) throw new BadRequestException('Nom et prénom requis');
+    if (clientId === null && (!dto.phone || !validPhone(dto.phone))) throw new BadRequestException('Un numéro de téléphone valide est obligatoire pour les visiteurs');
+    if (dto.phone && !validPhone(dto.phone)) throw new BadRequestException('Numéro de téléphone invalide');
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
     try {
+      if (clientId === null) await this.guestVerification.consume(queryRunner.manager, dto.email, dto.emailProof);
       const tableRows = await queryRunner.manager.query(
         'SELECT * FROM cafe_tables WHERE id = ? FOR UPDATE',
         [dto.tableId],
       );
       const table = tableRows[0] as TableEntity | undefined;
       if (!table) throw new NotFoundException(`Table ${dto.tableId} introuvable`);
-      if (table.status === 'indisponible') {
+      if (table.status === 'indisponible' || table.archived) {
         throw new ConflictException('Cette table est indisponible');
       }
       if (table.capacity < dto.partySize) {
@@ -122,12 +213,14 @@ export class ReservationsService {
       if (overlaps.length > 0) {
         throw new ConflictException('Cette table est déjà réservée sur ce créneau');
       }
-      const reference = `SC-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      const reference = `SC-${randomBytes(5).toString('hex').toUpperCase()}`;
+      const guestCode = clientId === null ? createGuestCode() : undefined;
       const entity = queryRunner.manager.create(ReservationEntity, {
         reference,
-        visitorName: dto.visitorName,
-        email: dto.email,
-        phone: dto.phone,
+        guestClaimHash: guestCode ? this.guestHash(guestCode) : null,
+        visitorName,
+        email: normalizeEmail(dto.email),
+        phone: dto.phone ? normalizePhone(dto.phone) : null,
         startsAt,
         durationMinutes,
         partySize: dto.partySize,
@@ -136,8 +229,19 @@ export class ReservationsService {
         clientId,
       });
       const saved = await queryRunner.manager.save(ReservationEntity, entity);
+      // Persist notification in the SAME transaction: no reservation without its event.
+      // The unique event key protects against duplicate notification rows.
+      await queryRunner.manager.save(NotificationEntity, queryRunner.manager.create(NotificationEntity, {
+        eventKey: `reservation.created.${saved.id}`,
+        kind: 'reservation_created',
+        title: 'Nouvelle réservation',
+        message: `Réservation ${saved.reference} : ${saved.partySize} personne(s)`,
+        resourceId: saved.id,
+        recipientUserId: null,
+        readAt: null,
+      }));
       await queryRunner.commitTransaction();
-      return toProfile(saved);
+      return { ...toProfile(saved), ...(guestCode ? { guestCode } : {}) };
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;
@@ -146,26 +250,140 @@ export class ReservationsService {
     }
   }
 
+  /** A manager can reschedule a reservation. Lock the target table to prevent
+   *  simultaneous bookings from selecting the same slot. */
+  async update(id: number, dto: UpdateReservationDto): Promise<ReservationProfile> {
+    const runner = this.dataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const reservation = await runner.manager.findOne(ReservationEntity, {
+        where: { id }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!reservation) throw new NotFoundException(`Réservation ${id} introuvable`);
+      if (!BLOCKING_STATUSES.includes(reservation.status)) {
+        throw new ConflictException('Cette réservation ne peut plus être modifiée');
+      }
+      const startsAt = dto.startsAt !== undefined ? this.parseStart(dto.startsAt) : reservation.startsAt;
+      if (startsAt.getTime() <= Date.now()) throw new BadRequestException('Créneau passé');
+      const tableId = dto.tableId ?? reservation.tableId;
+      const partySize = dto.partySize ?? reservation.partySize;
+      const duration = dto.durationMinutes ?? reservation.durationMinutes;
+      this.validateSlot(startsAt, duration);
+      // Lock both old and new table in deterministic order to avoid deadlocks.
+      const tables: TableEntity[] = await runner.manager.query(
+        'SELECT * FROM cafe_tables WHERE id IN (?, ?) ORDER BY id FOR UPDATE',
+        [reservation.tableId, tableId],
+      );
+      const table = tables.find((row) => row.id === tableId);
+      if (!table) throw new NotFoundException(`Table ${tableId} introuvable`);
+      if (table.archived || table.status === 'indisponible' || table.capacity < partySize) {
+        throw new ConflictException('Table indisponible ou capacité insuffisante');
+      }
+      const endsAt = new Date(startsAt.getTime() + duration * 60_000);
+      const conflicts: Array<{ id: number }> = await runner.manager.query(
+        `SELECT id FROM reservations
+         WHERE id <> ? AND table_id = ? AND status IN ('en_attente', 'confirmee')
+           AND starts_at < ?
+           AND DATE_ADD(starts_at, INTERVAL duration_minutes MINUTE) > ? LIMIT 1`,
+        [id, tableId, endsAt, startsAt],
+      );
+      if (conflicts.length) throw new ConflictException('Cette table est réservée sur ce créneau');
+      Object.assign(reservation, dto, { startsAt, tableId, partySize, durationMinutes: duration });
+      const saved = await runner.manager.save(ReservationEntity, reservation);
+      await runner.commitTransaction();
+      return toProfile(saved);
+    } catch (error) {
+      await runner.rollbackTransaction();
+      throw error;
+    } finally { await runner.release(); }
+  }
+
+  async changeLifecycle(id: number, action: 'cancel' | 'complete'): Promise<ReservationProfile> {
+    return this.dataSource.transaction(async manager => {
+      const reservation = await manager.findOne(ReservationEntity, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!reservation) throw new NotFoundException(`Réservation ${id} introuvable`);
+      if (action === 'cancel' && !BLOCKING_STATUSES.includes(reservation.status))
+        throw new ConflictException('La réservation ne peut plus être annulée');
+      if (action === 'complete' && reservation.status !== 'confirmee')
+        throw new ConflictException('Seule une réservation confirmée peut être terminée');
+      reservation.status = action === 'cancel' ? 'annulee' : 'terminee';
+      const saved = await manager.save(ReservationEntity, reservation);
+      if (saved.clientId) await manager.save(NotificationEntity, manager.create(NotificationEntity, {
+        eventKey: `client.reservation.${saved.status}.${saved.id}`, kind: 'reservation_status',
+        title: action === 'cancel' ? 'Réservation annulée' : 'Réservation terminée',
+        message: `Réservation ${saved.reference} : ${saved.status}.`,
+        resourceId: saved.id, recipientUserId: saved.clientId, readAt: null,
+      }));
+      return toProfile(saved);
+    });
+  }
+
   async setStatus(id: number, status: Extract<ReservationStatus, 'confirmee' | 'refusee'>): Promise<ReservationProfile> {
-    const reservation = await this.repo.findOneBy({ id });
-    if (!reservation) throw new NotFoundException(`Réservation ${id} introuvable`);
-    if (reservation.status !== 'en_attente') {
-      throw new ConflictException('Cette réservation ne peut plus être traitée');
-    }
-    reservation.status = status;
-    const saved = await this.repo.save(reservation);
+    const saved = await this.dataSource.transaction(async (manager) => {
+      // Row lock keeps confirm/refuse mutually exclusive under concurrent requests.
+      const reservation = await manager.findOne(ReservationEntity, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!reservation) throw new NotFoundException(`Réservation ${id} introuvable`);
+      if (reservation.status !== 'en_attente') throw new ConflictException('Cette réservation ne peut plus être traitée');
+      if (status === 'confirmee' && reservation.startsAt.getTime() <= Date.now()) throw new ConflictException('Ce créneau est expiré');
+      reservation.status = status;
+      const updated = await manager.save(ReservationEntity, reservation);
+      await manager.save(NotificationEntity, manager.create(NotificationEntity, {
+        eventKey: `reservation.${status}.${updated.id}`,
+        kind: `reservation_${status}`,
+        title: status === 'confirmee' ? 'Réservation confirmée' : 'Réservation refusée',
+        message: `Réservation ${updated.reference}`,
+        resourceId: updated.id,
+        recipientUserId: null,
+        readAt: null,
+      }));
+      if (updated.clientId) {
+        await manager.save(NotificationEntity, manager.create(NotificationEntity, {
+          eventKey: `client.reservation.${status}.${updated.id}`,
+          kind: 'reservation_status',
+          title: status === 'confirmee' ? 'Réservation confirmée' : 'Réservation refusée',
+          message: `Votre réservation ${updated.reference} est ${status === 'confirmee' ? 'confirmée' : 'refusée'}.`,
+          resourceId: updated.id, recipientUserId: updated.clientId, readAt: null,
+        }));
+      }
+      return updated;
+    });
     if (status === 'confirmee') {
-      await this.emailService.sendReservationConfirmation(saved);
+      // Email is best effort. SMTP/outbox failures MUST NOT invalidate an already
+      // committed reservation or cause a client to retry the reservation POST.
+      try { await this.emailService.sendReservationConfirmation(saved); }
+      catch (error) { this.logger.error(`Email de confirmation échoué pour la réservation ${saved.id}`, error instanceof Error ? error.stack : String(error)); }
     }
     return toProfile(saved);
   }
 
   private parseStart(value: string): Date {
+    if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) throw new BadRequestException('La date doit inclure son fuseau horaire');
     const date = new Date(value);
     if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
       throw new BadRequestException('La date de réservation doit être future et valide');
     }
     return date;
+  }
+
+  private validateSlot(startsAt:Date,duration:number) {
+    const error=bookingError(startsAt,duration,new Date(),policyFromEnv(process.env));
+    if (error) throw new BadRequestException(error);
+  }
+
+  async findByPublicReference(reference:string,code:string,cancel=false) {
+    return this.dataSource.transaction(async manager=>{
+      const r=await manager.findOne(ReservationEntity,{where:{reference:reference.toUpperCase()},lock:{mode:'pessimistic_write'}});
+      const hash=this.guestHash(code);
+      if (!r || !r.guestClaimHash || !/^[a-f0-9]{64}$/.test(r.guestClaimHash) || !timingSafeEqual(Buffer.from(r.guestClaimHash,'hex'),Buffer.from(hash,'hex')) || r.clientId!==null) throw new NotFoundException('Référence ou code incorrect');
+      if (cancel) {
+        if (!BLOCKING_STATUSES.includes(r.status) || r.startsAt.getTime()<=Date.now()) throw new ConflictException('Cette réservation ne peut plus être annulée');
+        r.status='annulee';
+        await manager.save(ReservationEntity,r);
+        await manager.save(NotificationEntity,manager.create(NotificationEntity,{eventKey:`reservation.guest.cancelled.${r.id}`,kind:'reservation_annulee',title:'Réservation annulée par le visiteur',message:`Réservation ${r.reference}`,resourceId:r.id,recipientUserId:null,readAt:null}));
+      }
+      return {reference:r.reference,startsAt:r.startsAt,partySize:r.partySize,tableId:r.tableId,status:r.status};
+    });
   }
 
   private parsePositiveInteger(value: string, label: string): number {

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -41,6 +42,9 @@ export class UsersController {
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
     return this.usersService.updateServeur(id, dto);
   }
+
+  @Delete(':id')
+  remove(@Param('id', ParseIntPipe) id: number) { return this.usersService.removeServeur(id); }
 
   /** PATCH /api/users/:id/deactivate — désactive un serveur (gérant uniquement) */
   @Patch(':id/deactivate')

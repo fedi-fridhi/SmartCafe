@@ -5,7 +5,6 @@ export interface ReservationProfile {
   reference: string;
   visitorName: string;
   email: string;
-  phone: string;
   startsAt: Date;
   durationMinutes: number;
   partySize: number;

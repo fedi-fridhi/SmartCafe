@@ -1,0 +1,23 @@
+sequenceDiagram
+  actor C as Client
+  actor S as Serveur / Gérant
+  participant FE as React (Client / Serveur)
+  participant API as NestJS TpePaymentsController
+  participant DB as MySQL (tpe_payment_requests / payment_records)
+  participant IO as Socket.IO
+
+  C->>FE: Choisit CASH ou CARD_TPE + pourboire
+  FE->>API: POST /api/payments/request
+  API->>DB: INSERT tpe_payment_requests (status=PENDING)
+  API->>IO: payment.requested -> role:serveur, role:gerant
+  C->>S: Règle physiquement en espèces ou sur le TPE
+  S->>FE: Vérifie montant + saisit réf. TPE optionnelle
+  alt Paiement accepté sur TPE / espèces
+    FE->>API: POST /api/payments/:id/confirm
+    API->>DB: Transaction FOR UPDATE -> payment_records + order.payee + fidélité
+    API->>IO: payment.completed + receipt.created + notification.created
+  else Paiement refusé / annulé
+    FE->>API: POST /api/payments/:id/fail
+    API->>DB: UPDATE status=FAILED/CANCELLED + notification
+    API->>IO: payment.failed
+  end

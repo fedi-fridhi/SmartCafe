@@ -1,0 +1,26 @@
+// Run from backend, against a backed-up database, before enabling verification.
+import 'dotenv/config';
+import { readFile } from 'node:fs/promises';
+import mysql from 'mysql2/promise';
+const db = await mysql.createConnection({host:process.env.DB_HOST ?? '127.0.0.1',port:Number(process.env.DB_PORT ?? 3306),user:process.env.DB_USERNAME ?? 'smartcafe_user',password:process.env.DB_PASSWORD ?? '',database:process.env.DB_DATABASE ?? 'smartcafe_db',multipleStatements:true});
+try {
+  // Fail rather than merge or delete accounts if normalization would collide.
+  const [duplicates] = await db.query('SELECT COUNT(*) AS n FROM (SELECT LOWER(TRIM(email)) FROM users GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1) AS d');
+  if (Number(duplicates[0].n)) throw new Error('E-mails normalisés en conflit : résolution manuelle nécessaire. Aucun compte supprimé.');
+  const [indexes] = await db.query("SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' GROUP BY INDEX_NAME HAVING MAX(NON_UNIQUE)=0 AND COUNT(*)=1 AND MAX(COLUMN_NAME)='email'");
+  if (!indexes.length) throw new Error('Contrainte UNIQUE email absente : corriger le schéma avant la migration.');
+  await db.query('UPDATE users SET email=LOWER(TRIM(email)) WHERE id > 0 AND BINARY email <> BINARY LOWER(TRIM(email))');
+  await db.query(await readFile(new URL('../migrations/20261204_028_email_verification.sql',import.meta.url),'utf8'));
+  await db.query(await readFile(new URL('../migrations/20261204_029_guest_email_verification.sql',import.meta.url),'utf8'));
+  for (const file of ['20261208_030_complaints.sql','20261208_031_complaint_replies.sql','20261208_032_order_accepted.sql','20261208_034_staff_roles.sql','20261208_035_card_checkouts.sql']) {
+    await db.query(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
+  }
+  const [notifRoleCol] = await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='notifications' AND column_name='recipient_role'");
+  if (!notifRoleCol.length) await db.query("ALTER TABLE notifications ADD COLUMN recipient_role VARCHAR(20) NULL DEFAULT NULL AFTER recipient_user_id, ADD INDEX ix_notification_role (recipient_role, created_at)");
+  await db.query(await readFile(new URL('../migrations/20261208_038_tpe_payments.sql',import.meta.url),'utf8'));
+  const [costCol] = await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='products' AND column_name='cost_price'");
+  if (!costCol.length) await db.query(await readFile(new URL('../migrations/20261208_036_product_cost_and_occupancy.sql',import.meta.url),'utf8'));
+  const [tips] = await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='payment_records' AND column_name='tip'");
+  if (!tips.length) await db.query(await readFile(new URL('../migrations/20261208_033_payment_tip.sql',import.meta.url),'utf8'));
+  console.log('Migration vérification e-mail appliquée. Aucun compte déclaré vérifié automatiquement.');
+} finally { await db.end(); }

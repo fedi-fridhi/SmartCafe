@@ -1,16 +1,28 @@
-# ── Environnement ──
+# ── Environnement et secrets ──
 .env
 .env.*
 !.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+.aws/
+credentials.json
 
 # ── Dépendances ──
 node_modules/
 
-# ── Build ──
+# ── Build et caches ──
 dist/
 build/
-
-# ── TypeORM ──
+.output/
+.vinxi/
+.vite/
+.tanstack/
+.nitro/
+.cache/
+coverage/
 *.tsbuildinfo
 
 # ── IDE ──
@@ -22,7 +34,53 @@ build/
 # ── OS ──
 .DS_Store
 Thumbs.db
+desktop.ini
 
-# ── Logs ──
+# ── Logs et fichiers temporaires ──
 *.log
 npm-debug.log*
+*.tmp
+*.temp
+
+# ── Terraform ──
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# ── AWS et déploiement ──
+terraform-l5/private/
+terraform-l5/app_artifacts/
+private/
+*.zip
+*.tar.gz
+
+# ── Sauvegardes MySQL ──
+*backup*.sql
+*Backup*.sql
+*export*.sql
+*dump*.sql
+backups/
+
+# ── Tests ──
+playwright-report/
+test-results/
+playwright/.cache/
+
+# ── LaTeX fichiers générés ──
+*.aux
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

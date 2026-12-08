@@ -6,8 +6,11 @@ import { OrdersModule } from '../orders/orders.module.js';
 import { ReservationsModule } from '../reservations/reservations.module.js';
 import { ClientController } from './client.controller.js';
 
+import { ComplaintsController } from '../complaints/complaints.controller.js';
+
 @Module({
   imports: [TypeOrmModule.forFeature([UserEntity]), AuthModule, OrdersModule, ReservationsModule],
-  controllers: [ClientController],
+  controllers: [ClientController, ComplaintsController],
 })
 export class ClientModule {}
+

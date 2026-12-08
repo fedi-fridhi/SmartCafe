@@ -1,0 +1,80 @@
+@startuml
+skinparam backgroundColor #FFFBF7
+skinparam classAttributeIconSize 0
+class User {
+ +id: int
+ +email: string
+ +name: string
+ +role: gerant|serveur|client
+}
+class Product {
+ +id: string
+ +name: string
+ +description: string
+ +price: decimal
+ +image: string
+ +stockQuantity: int?
+}
+class CafeTable {
+ +id: int
+ +tableNumber: int
+ +capacity: int
+ +status: enum
+ +cleanliness: enum
+ +layoutX: int?
+ +layoutY: int?
+}
+class Reservation {
+ +id: int
+ +reference: string
+ +visitorName: string
+ +guestClaimHash: string?
+ +startsAt: Date
+ +status: enum
+}
+class Order {
+ +id: int
+ +reference: string
+ +guestName: string?
+ +total: decimal
+ +status: enum
+ +paymentStatus: enum
+}
+class OrderItem {
+ +id: int
+ +productId: string
+ +productName: string
+ +unitPrice: decimal
+ +quantity: int
+}
+class PaymentRecord {
+ +id: int
+ +amount: decimal
+ +kind: payment|refund
+ +requestKey: string?
+}
+class LoyaltyAccount {
+ +id: int
+ +balance: int
+}
+class LoyaltyTransaction {
+ +id: int
+ +pointsDelta: int
+ +reason: string
+}
+class LoyaltyReward {
+ +id: int
+ +name: string
+ +pointsCost: int
+}
+CafeTable "1" -- "0..*" Reservation
+CafeTable "1" -- "0..*" Order
+User "0..1" -- "0..*" Reservation
+User "0..1" -- "0..*" Order
+Order "1" *-- "1..*" OrderItem
+Product "1" .. "0..*" OrderItem : référence logique
+Order "1" -- "0..*" PaymentRecord
+User "1" -- "0..1" LoyaltyAccount
+User "1" -- "0..*" LoyaltyTransaction
+LoyaltyAccount "1" .. "0..*" LoyaltyReward : échange via API
+@enduml

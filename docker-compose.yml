@@ -1,0 +1,16 @@
+# Développement local uniquement. Ne pas utiliser en production AWS.
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: smartcafe_db
+      MYSQL_USER: smartcafe_user
+      MYSQL_PASSWORD: smartcafe_dev
+      MYSQL_ROOT_PASSWORD: smartcafe_dev
+    ports:
+      - "3306:3306"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"

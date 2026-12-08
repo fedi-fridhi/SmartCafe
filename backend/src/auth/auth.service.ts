@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { UserEntity } from '../users/user.entity.js';
 import type { JwtPayload } from './jwt-cookie.guard.js';
+import { normalizeEmail, isDuplicateKey } from '../shared/security-utils.js';
 import type { RegisterDto } from './dto/register.dto.js';
 
 /**
@@ -31,11 +32,11 @@ export class AuthService {
     email: string,
     password: string,
   ): Promise<UserEntity> {
-    const user = await this.userRepo.findOneBy({ email });
+    const user = await this.userRepo.findOneBy({ email: normalizeEmail(email) });
 
     // Hash factice utilisé quand l'utilisateur n'existe pas (prévient le timing attack)
     const dummyHash =
-      '$2a$12$dummyhashtopreventtimingattackswhenuserdoesnotexist___';
+      '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxdL1A0.FyktTMt1kx9YED9yAKK';
     const hashToCompare = user?.passwordHash ?? dummyHash;
     const valid = await bcrypt.compare(password, hashToCompare);
 
@@ -46,9 +47,9 @@ export class AuthService {
   }
 
   async registerClient(dto: RegisterDto): Promise<UserEntity> {
-    const email = dto.email.trim().toLowerCase();
-    const existing = await this.userRepo.findOneBy({ email });
-    if (existing) throw new ConflictException('Cet e-mail est déjà utilisé');
+    const email = normalizeEmail(dto.email);
+    const existing = await this.userRepo.findOneBy({ email: normalizeEmail(email) });
+    if (existing) throw new ConflictException('Impossible de créer ce compte avec ces informations');
 
     const user = this.userRepo.create({
       name: dto.name.trim(),
@@ -57,7 +58,11 @@ export class AuthService {
       role: 'client',
       active: true,
     });
-    return this.userRepo.save(user);
+    try { return await this.userRepo.save(user); }
+    catch (error) {
+      if (isDuplicateKey(error)) throw new ConflictException('Impossible de créer ce compte avec ces informations');
+      throw error;
+    }
   }
 
   /** Génère le JWT signé avec le secret chargé depuis .env via ConfigModule. */

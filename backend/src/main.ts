@@ -1,12 +1,31 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { ValidationPipe } from '@nestjs/common';
+import { tap } from 'rxjs';
+import type { Request } from 'express';
+import { mutationEvent } from './live/socket-events.js';
+import { SocketService } from './live/socket.service.js';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { join } from 'path';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module.js';
+import { LiveService } from './live/live.service.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  const live = app.get(LiveService);
+  const sockets = app.get(SocketService);
+  app.useGlobalInterceptors({
+    intercept(context, next) {
+      const req = context.switchToHttp().getRequest<Request>();
+      return next.handle().pipe(tap(result => {
+        const event = mutationEvent(req.method, req.path, result?.status);
+        if (!event || result?.replayed) return;
+        live.changed();
+        void sockets.publish(event, result ?? {}).catch(() => Logger.warn('Signal temps réel indisponible'));
+      }));
+    },
+  });
 
   // ── Middlewares ──────────────────────────────────────────────────────────
   // cookie-parser : lit req.cookies — indispensable pour JwtCookieGuard
@@ -30,7 +49,14 @@ async function bootstrap() {
   // ── CORS ─────────────────────────────────────────────────────────────────
   // credentials:true nécessaire pour que le browser envoie les cookies HttpOnly
   // origin explicite (jamais '*' avec credentials)
-  const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:8080';
+  const explicitOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:8080,http://127.0.0.1:8080')
+    .split(',').map(value => value.trim()).filter(Boolean);
+  const allowLanDevelopment = process.env.NODE_ENV !== 'production';
+  const corsOrigin = (origin: string | undefined, cb: (err: Error | null, allowed?: boolean) => void) => {
+    if (!origin || explicitOrigins.includes(origin)) return cb(null, true);
+    if (allowLanDevelopment && /^http:\/\/(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):8080$/.test(origin)) return cb(null, true);
+    cb(new Error('Origine non autorisée'));
+  };
   app.enableCors({
     origin: corsOrigin,
     credentials: true,
@@ -38,6 +64,7 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type'],
   });
 
-  await app.listen(process.env.PORT ?? 3000);
+  sockets.attach(app.getHttpServer(), corsOrigin);
+  await app.listen(process.env.PORT ?? 3000, process.env.HOST ?? '0.0.0.0');
 }
 bootstrap();

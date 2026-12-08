@@ -1,0 +1,192 @@
+#!/bin/bash
+set -euo pipefail
+
+export HOME=/root
+export BUN_INSTALL=/root/.bun
+export PATH="/root/.bun/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+exec > >(tee -a /var/log/smartcafe-bootstrap.log) 2>&1
+trap 'echo "[SmartCafe L5] FAILED at line $LINENO" >&2' ERR
+
+retry() {
+  local attempt
+  for attempt in $(seq 1 12); do
+    if "$@"; then return 0; fi
+    echo "Retry $attempt: $1" >&2
+    if [ "$attempt" -lt 12 ]; then sleep 15; fi
+  done
+  return 1
+}
+
+echo '[SmartCafe L5] Bootstrap started'
+# Release checksum forces an explicit EC2 replacement when the archive changes.
+echo 'Application release: ${release_md5}'
+# Wait for outbound connectivity through NAT.
+retry curl -fsSL --connect-timeout 10 --max-time 30 -o /dev/null https://rpm.nodesource.com/setup_22.x
+systemctl enable --now amazon-ssm-agent
+retry dnf install -y unzip nginx mariadb105
+if ! command -v aws >/dev/null; then
+  retry curl -fsSL --connect-timeout 10 --max-time 180 -o /tmp/awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+  unzip -oq /tmp/awscliv2.zip -d /tmp/awscli-install
+  /tmp/awscli-install/aws/install --update
+fi
+
+# Install Node.js and Bun.
+retry curl -fsSL --connect-timeout 10 --max-time 60 -o /tmp/nodesource.sh https://rpm.nodesource.com/setup_22.x
+retry bash /tmp/nodesource.sh
+retry dnf install -y nodejs
+node --version
+npm --version
+
+echo '[SmartCafe L5] Installing Bun'
+retry curl -fsSL --connect-timeout 10 --max-time 60 -o /tmp/bun-install.sh https://bun.sh/install
+retry bash /tmp/bun-install.sh
+test -x /root/.bun/bin/bun
+/root/.bun/bin/bun --version
+echo '[SmartCafe L5] Bun installed successfully'
+
+# Additional memory for npm/Vite on t3.small.
+if ! swapon --show=NAME --noheadings | grep -qx /swapfile; then
+  if [ ! -f /swapfile ]; then
+    fallocate -l 2G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile
+  fi
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+mkdir -p /opt/smartcafe
+retry aws s3 cp 's3://${deploy_bucket}/releases/smartcafe-app.zip' /tmp/smartcafe-app.zip --region '${aws_region}'
+umask 077
+unzip -oq /tmp/smartcafe-app.zip -d /opt/smartcafe
+
+# CLASSROOM DEMO ONLY: user_data and Terraform state contain secrets.
+# For production, use Secrets Manager/SSM + HTTPS.
+DB_PASSWORD_ENC='${base64encode(db_password)}'
+JWT_SECRET_ENC='${base64encode(jwt_secret)}'
+DB_PASSWORD_VALUE="$(printf '%s' "$DB_PASSWORD_ENC" | base64 -d)"
+JWT_SECRET_VALUE="$(printf '%s' "$JWT_SECRET_ENC" | base64 -d)"
+cat > /opt/smartcafe/backend/.env <<ENVFILE
+DB_HOST=${db_host}
+DB_PORT=3306
+DB_DATABASE=smartcafe_db
+DB_USERNAME=${db_user}
+DB_PASSWORD=$DB_PASSWORD_VALUE
+JWT_SECRET=$JWT_SECRET_VALUE
+PORT=3000
+HOST=127.0.0.1
+CORS_ORIGIN=http://${alb_dns_name},http://localhost:8080
+NODE_ENV=development
+S3_PRODUCT_IMAGES_BUCKET=${photos_bucket}
+AWS_REGION=${aws_region}
+REDIS_URL=${redis_url}
+ENVFILE
+chmod 600 /opt/smartcafe/backend/.env
+unset DB_PASSWORD_VALUE JWT_SECRET_VALUE DB_PASSWORD_ENC JWT_SECRET_ENC
+
+cd /opt/smartcafe/backend
+retry npm ci --no-audit --no-fund
+npm run build
+
+# Wait for the RDS private database.
+set -a
+source /opt/smartcafe/backend/.env
+set +a
+DB_READY=0
+for i in $(seq 1 40); do
+  if MYSQL_PWD="$DB_PASSWORD" mariadb -h "$DB_HOST" -u "$DB_USERNAME" -e 'SELECT 1' >/dev/null 2>&1; then
+    DB_READY=1
+    break
+  fi
+  sleep 15
+done
+if [ "$DB_READY" != "1" ]; then
+  echo '[SmartCafe L5] RDS connection failed' >&2
+  exit 1
+fi
+
+# Restore only into a database with no existing tables.
+# The dump contains DROP TABLE; never execute it against an existing database.
+TABLE_COUNT=$(MYSQL_PWD="$DB_PASSWORD" mariadb -h "$DB_HOST" -u "$DB_USERNAME" --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='smartcafe_db'")
+if [ "$TABLE_COUNT" = "0" ] && [ -f /opt/smartcafe/restore.sql ]; then
+  echo '[SmartCafe L5] Restoring initial SQL backup'
+  MYSQL_PWD="$DB_PASSWORD" mariadb --default-character-set=utf8mb4 -h "$DB_HOST" -u "$DB_USERNAME" smartcafe_db < /opt/smartcafe/restore.sql
+  rm -f /opt/smartcafe/restore.sql
+  echo '[SmartCafe L5] Initial backup restored'
+else
+  echo '[SmartCafe L5] Existing database preserved (or no backup supplied)'
+  if [ "$TABLE_COUNT" = "0" ]; then
+    MYSQL_PWD="$DB_PASSWORD" mariadb -h "$DB_HOST" -u "$DB_USERNAME" smartcafe_db < /opt/smartcafe/schema.sql
+  fi
+  rm -f /opt/smartcafe/restore.sql
+fi
+rm -f /tmp/smartcafe-app.zip
+
+# Additive migration, preserve existing users.
+cd /opt/smartcafe/backend
+node scripts/migrate-verification.mjs
+
+cd /opt/smartcafe/frontendcafe
+# Same-origin API requests through nginx.
+echo 'VITE_API_URL=/api' > .env.production
+echo 'VITE_API_URL=/api' > .env.development
+retry /root/.bun/bin/bun install --frozen-lockfile
+
+# DEMO mode: Vite dev server.
+cat > /etc/systemd/system/smartcafe-api.service <<'SERVICE'
+[Unit]
+Description=SmartCafe NestJS API
+Wants=network-online.target
+After=network-online.target
+[Service]
+WorkingDirectory=/opt/smartcafe/backend
+EnvironmentFile=/opt/smartcafe/backend/.env
+ExecStart=/usr/bin/node dist/main.js
+Restart=always
+RestartSec=5
+User=root
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+cat > /etc/systemd/system/smartcafe-frontend.service <<'SERVICE'
+[Unit]
+Description=SmartCafe React Vite demo
+Wants=network-online.target
+After=network-online.target
+[Service]
+WorkingDirectory=/opt/smartcafe/frontendcafe
+Environment=HOME=/root
+Environment=BUN_INSTALL=/root/.bun
+Environment=PATH=/root/.bun/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/root/.bun/bin/bun run dev --host 127.0.0.1 --port 5173
+Restart=always
+RestartSec=5
+User=root
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+cat > /etc/nginx/conf.d/smartcafe.conf <<'NGINX'
+server {
+  listen 8080 default_server;
+  server_name _;
+  client_max_body_size 6m;
+  location /api/socket.io/ { proxy_pass http://127.0.0.1:3000; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_read_timeout 90s; }
+  location /api/live/events { proxy_pass http://127.0.0.1:3000; proxy_http_version 1.1; proxy_buffering off; proxy_cache off; proxy_read_timeout 90s; proxy_set_header Connection ""; }
+  location /api/ { proxy_pass http://127.0.0.1:3000; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+  location /images/ { proxy_pass http://127.0.0.1:3000; }
+  location / { proxy_pass http://127.0.0.1:5173; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host 127.0.0.1:5173; proxy_set_header X-Forwarded-Host $host; }
+}
+NGINX
+rm -f /etc/nginx/conf.d/default.conf
+# Restore normal permissions for system configuration files.
+chmod 644 /etc/systemd/system/smartcafe-api.service /etc/systemd/system/smartcafe-frontend.service /etc/nginx/conf.d/smartcafe.conf
+systemctl daemon-reload
+nginx -t
+systemctl enable --now smartcafe-api smartcafe-frontend nginx
+retry curl -fsS --max-time 20 http://127.0.0.1:3000/api
+retry curl -fsS --max-time 30 -o /dev/null http://127.0.0.1:8080/
+echo '[SmartCafe L5] Bootstrap finished'
+systemctl --no-pager --full status smartcafe-api smartcafe-frontend nginx || true

@@ -1,203 +1,124 @@
 # ☕ SmartCafé — Gestion intelligente d'un café
 
-**SmartCafé** est une application web de gestion de café développée dans le cadre d'un projet universitaire. Elle permet de centraliser le menu, la gestion des tables, les réservations, les commandes et les comptes des utilisateurs.
+Application web universitaire complète de gestion d'un café (réservations, tables, commandes en temps réel, paiements, pourboires, reçus PDF, fidélité, réclamations et rentabilité), déployable sur **AWS** avec **Terraform**.
 
-Le projet sert également de support à l'étude et à la mise en place progressive d'une **architecture AWS à trois tiers** (*frontend, backend, base de données*) avec **Terraform**.
-
-## 🎯 Objectifs
-
-- Permettre aux visiteurs de consulter le menu et de demander une réservation sans créer de compte.
-- Permettre aux clients inscrits d'accéder à leur espace personnel et à leurs informations, selon les fonctionnalités mises en service.
-- Permettre au **Gérant** de gérer les produits, les comptes Serveur, la configuration des tables et l'acceptation ou le refus des réservations.
-- Permettre au **Serveur** de consulter les tables, de mettre à jour leur état opérationnel et de gérer les commandes associées aux tables.
-- Enregistrer les données métier dans **MySQL**, afin de les conserver après actualisation de la page ou redémarrage de l'application.
-- Préparer une infrastructure cloud sécurisée et reproductible avec Terraform.
-
-## 👥 Rôles
-
-| Rôle | Principales actions |
-| --- | --- |
-| **Visiteur** | Consulter les produits, demander une réservation sans compte, identifier sa table pour les parcours qui le nécessitent. |
-| **Client inscrit** | Se connecter et consulter les informations personnelles et l'historique disponibles dans son espace. |
-| **Serveur** | Consulter les tables, mettre à jour leur occupation et suivre les commandes par table. |
-| **Gérant** | Gérer les produits, les Serveurs et les tables ; accepter ou refuser les réservations. |
-
-> L'acceptation ou le refus d'une réservation est réservé au **Gérant**. Le projet n'inclut pas de système de points de fidélité ni de tableau de statistiques commerciales.
-
-## 🛠️ Technologies
-
-| Couche | Technologies |
-| --- | --- |
-| Interface web | React 19, TypeScript, TanStack Start / Router, Tailwind CSS |
-| API backend | NestJS 12, TypeScript, API REST |
-| Accès aux données | TypeORM |
-| Base de données | MySQL 8 |
-| Authentification | JWT et cookies HttpOnly ; autorisations par rôle |
-| Notifications | Web3Forms pour les notifications de nouvelles demandes au Gérant ; EmailService SMTP pour les confirmations aux visiteurs |
-| Infrastructure | AWS Academy Learner Lab, Terraform, AWS CLI |
-| Tests | Jest (backend), Vitest (frontend) |
-
-Les prix affichés dans l'application sont exprimés en **dinars tunisiens (TND / DT)**.
-
-## 🏗️ Architecture applicative
-
-```text
-Navigateur web
-    |
-    v
-Frontend React (frontendcafe/)
-    |
-    | Requêtes HTTP / API REST
-    v
-Backend NestJS (backend/)
-    |
-    | TypeORM
-    v
-Base de données MySQL (smartcafe_db)
-```
-
-En environnement local, les adresses habituelles sont :
-
-- **Frontend :** http://localhost:8080
-- **Backend :** http://localhost:3000
-- **API :** http://localhost:3000/api
-
-## 📁 Structure du dépôt
-
-```text
-SmartCafe/
-├── frontendcafe/               # Application React
-├── backend/                    # API NestJS, entités et migrations SQL
-├── terraform-l3/              # Infrastructure Terraform du livrable L3
-│   ├── infra/                 # Fichiers Terraform (.tf)
-│   ├── scripts/               # Vérification, plan, déploiement et destruction
-│   ├── docs/                  # Guide de démonstration L3
-│   └── README.md              # Guide spécifique à Terraform
-├── docs/
-│   ├── L1/                    # Présentation du projet
-│   ├── L2/                    # Architecture AWS et estimation des coûts
-│   └── L3/                    # Preuves et rapport de la démonstration
-├── .gitignore
-└── README.md                  # Ce fichier
-```
-
-> Cette structure est la **structure cible du dépôt**. Créer les dossiers `terraform-l3/` et `docs/` s'ils ne sont pas encore présents. Conserver les noms réels des fichiers Terraform après extraction de l'archive L3.
-
-## 🚀 Exécution locale
-
-### Prérequis
-
-- Node.js et npm ; Bun si le frontend du dépôt utilise les scripts Bun.
-- MySQL 8, avec une base `smartcafe_db` et un utilisateur SQL autorisé.
-- Fichiers de configuration locaux créés à partir des exemples fournis dans chaque application.
-
-### 1. Backend
-
-Dans PowerShell :
-
-```powershell
-cd backend
-npm install
-npm run build
-npm run start:dev
-```
-
-Le backend démarre habituellement sur **http://localhost:3000**.
-
-**Base de données :** les tables sont créées via les scripts SQL de migration versionnés présents dans `backend/migrations/`. Ne pas lancer de migrations destructives sur une base contenant des données sans vérification préalable. Consulter les scripts de migration du dépôt pour l'ordre exact d'exécution.
-
-### 2. Frontend
-
-Dans un deuxième terminal :
-
-```powershell
-cd frontendcafe
-bun install
-bun run dev
-```
-
-Si le projet a été configuré pour fonctionner avec npm, utiliser les scripts définis dans `frontendcafe/package.json`.
-
-Ouvrir **http://localhost:8080** (ou l'adresse indiquée dans le terminal).
-
-### 3. Configuration locale
-
-Les paramètres de base de données, JWT, CORS, SMTP et Web3Forms doivent être configurés **localement**, sans publier de secrets :
-
-- `backend/.env` : configuration MySQL, JWT et SMTP.
-- `frontendcafe/.env.local` : configuration frontend, dont la clé publique Web3Forms si utilisée.
-
-Pour les confirmations e-mail après acceptation par le Gérant, `SMTP_ENABLED=false` désactive volontairement l'envoi. Mettre `SMTP_ENABLED=true` **uniquement** après avoir configuré et testé un fournisseur SMTP valide.
-
-**Web3Forms et SMTP ont deux fonctions différentes :** Web3Forms notifie le Gérant d'une nouvelle demande ; SMTP sert à envoyer la confirmation au visiteur après acceptation.
-
-## 🧪 Vérifications
-
-Backend :
-
-```powershell
-cd backend
-npm test
-npm run build
-```
-
-Frontend : exécuter les commandes de test et de build définies dans `frontendcafe/package.json`.
-
-Vérifier également les droits des rôles et la persistance des produits, tables, réservations et commandes dans MySQL.
-
-## ☁️ Livrables AWS — L1, L2 et L3
-
-### L1 — Présentation et cadrage
-
-Présentation de SmartCafé : problématique, utilisateurs, fonctionnalités, technologies et composants applicatifs. Le lien du dépôt GitHub permet d'accéder au code source.
-
-**Emplacement conseillé :** `docs/L1/`
-
-### L2 — Architecture cible AWS
-
-Conception d'une architecture à trois tiers, avec justification selon cinq axes :
-
-1. Disponibilité
-2. Performance
-3. Sécurité
-4. Scalabilité
-5. Coût
-
-Inclure le schéma d'architecture et l'estimation AWS Pricing Calculator.
-
-**Emplacement conseillé :** `docs/L2/`
-
-### L3 — Première infrastructure avec Terraform
-
-Le livrable L3 couvre la **mise en place initiale de l'infrastructure AWS**, notamment :
-
-- Un VPC dédié à SmartCafé.
-- Des sous-réseaux publics et privés répartis sur **deux zones de disponibilité**.
-- Une Internet Gateway, des routes et des Security Groups.
-- Une première instance EC2 créée par Terraform.
-- Une explication de la stratégie d'accès Internet sortant.
-- Des scripts pour vérifier, déployer et **détruire** les ressources après démonstration.
-
-**Emplacement conseillé :** `terraform-l3/` pour le code et `docs/L3/` pour le rapport et les captures.
-
-> **À noter :** L3 est une démonstration d'infrastructure, pas nécessairement le déploiement complet de React, NestJS et MySQL sur AWS. Le déploiement réel dépend des services et permissions autorisés par AWS Academy Learner Lab.
-
-## 🔐 Sécurité et publication GitHub
-
-Ne jamais publier :
-
-- `backend/.env` et `frontendcafe/.env.local` ;
-- mots de passe MySQL ou SMTP, secrets JWT et clés API privées ;
-- identifiants temporaires AWS Academy ;
-- fichiers `terraform.tfstate`, `terraform.tfvars` réels et dossier `.terraform/` ;
-- dossiers `node_modules/` et fichiers de build générés.
-
-Conserver dans Git uniquement des fichiers `.env.example` et `terraform.tfvars.example` avec **des valeurs fictives**. Vérifier le `.gitignore` et `git status` avant chaque `git push`.
-
-## 📌 État du projet
-
-Le développement de l'application et les travaux de déploiement AWS sont réalisés **par étapes**. Les fonctionnalités, les tests, la configuration du mailing et la démonstration Terraform doivent être validés dans l'environnement concerné avant de les déclarer opérationnels.
+> **Documents de suivi** : [PROJECT_STATUS.md](PROJECT_STATUS.md) · [TEST_REPORT.md](TEST_REPORT.md) · [CLEANUP_REPORT.md](CLEANUP_REPORT.md) · [HANDOVER.md](HANDOVER.md) · [Décisions AWS](docs/evolution-20261204/AWS_DECISIONS.md)
 
 ---
 
-**SmartCafé — Votre pause café, réinventée.**
+## 1. Rôles et fonctionnalités
+
+| Rôle | Fonctionnalités principales |
+|---|---|
+| **Administrateur (`admin`)** | Création des comptes staff (`admin`, `gerant`, `barista`, `serveur`), attribution des rôles, activation/désactivation. |
+| **Gérant (`gerant`)** | Catalogue produits et coûts (`cost_price`), gestion des tables et serveurs, acceptation/refus des réservations, paiements/remboursements, pourboires, fidélité, réclamations, tableau de bord de rentabilité par table. |
+| **Barista (`barista`)** | Réception temps réel des commandes, cycle `en_attente → acceptee → en_preparation → prete`, notifications dédiées. |
+| **Serveur (`serveur`)** | État opérationnel et propreté des tables, service des commandes (`prete → servie`), encaissement espèces/carte, clôture de session et libération de table. |
+| **Client (`client`)** | Inscription avec unicité e-mail globale et vérification HMAC, réservations (`SC-...`), commandes, suivi temps réel, paiement carte/espèces + pourboires, reçus PDF, fidélité, réclamations, notifications. |
+| **Visiteur (`guest`)** | Consultation du menu, réservation sans compte (nom, prénom, e-mail vérifié, téléphone), suivi sécurisé par référence + code privé, annulation, commande invité, réclamation. |
+
+Prix exprimés en **dinars tunisiens (TND / DT)** · Fuseau horaire métier : **`Africa/Tunis`**.
+
+---
+
+## 2. Stack technique
+
+- **Frontend (`frontendcafe/`)** : React `19.2`, TypeScript `5.8`, TanStack Router/Start, Vite `8.1`, Tailwind CSS `4.2`, Socket.IO Client `4.8`, Vitest `4.1`.
+- **Backend (`backend/`)** : NestJS `12`, TypeORM `1.1`, **MySQL 8** (`mysql2`, Amazon RDS MySQL), JWT en cookie `HttpOnly`, Socket.IO `4.8` + `@socket.io/redis-adapter`, Redis `6` (Cache-Aside + fallback MySQL), PDFKit, Nodemailer, Jest `30`.
+- **Infrastructure (`terraform-l5/`)** : VPC `10.20.0.0/16` à **6 subnets** (2 publics, 2 privés `app`, 2 privés `data`) sur 2 AZ, ALB public `:80`, NAT Instance `t3.micro`, EC2 privée `t3.small` (Nginx `:8080` + React + NestJS `:3000` + SSM Agent), RDS MySQL `db.t3.micro`, buckets S3 externes, Amazon ElastiCache Redis optionnel (`enable_elasticache`).
+
+---
+
+## 3. Installation et démarrage local
+
+### Prérequis
+- **Node.js** `v22+` et **npm** (ou **Bun** `1.4+`)
+- **MySQL 8.0** démarré sur `127.0.0.1:3306`
+- **Redis** optionnel sur `127.0.0.1:6379` (via Docker Compose ou serveur local ; fallback MySQL automatique si absent)
+
+### Configuration & Migrations
+1. Configurer `backend/.env` (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE=smartcafe_db`, `JWT_SECRET`, `CORS_ORIGIN=http://localhost:8080`, et optionnellement `REDIS_URL=redis://127.0.0.1:6379`, `EMAIL_VERIFICATION_REQUIRED=true`, `SMTP_ENABLED=true`).
+2. Vérifier la connexion et appliquer les migrations :
+   ```powershell
+   cd backend
+   npm ci
+   node scripts/check-mysql.mjs
+   node scripts/migrate-verification.mjs
+   ```
+
+### Démarrage des serveurs
+```powershell
+# Terminal 1 — Backend NestJS (port 3000, préfixe /api)
+cd backend
+npm run build
+npm run start:dev
+
+# Terminal 2 — Frontend React (port 8080)
+cd frontendcafe
+npm install
+npm run dev
+```
+
+---
+
+## 4. Tests
+
+```powershell
+# Backend : lint, build, tests unitaires et tests E2E (MySQL + Socket.IO)
+cd backend
+npm run lint
+npm run build
+npm test -- --runInBand
+npm run test:e2e -- --runInBand
+
+# Frontend : build et tests unitaires
+cd frontendcafe
+npm run build
+npm test
+```
+
+---
+
+## 5. Principaux endpoints API (`/api`)
+
+- **Auth** : `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/email/request`, `POST /auth/email/verify`.
+- **Admin** : `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`.
+- **Catalogue & Tables** : `GET /products`, `POST/PATCH/DELETE /products`, `GET /tables`, `POST /tables/:id/departure`, `PATCH /tables/:id/cleanliness`.
+- **Réservations** : `GET /reservations/config`, `GET /reservations/availability`, `POST /reservations`, `POST /reservations/guest/email/request`, `POST /reservations/guest/email/verify`, `POST /reservations/guest/reference`, `POST /reservations/guest/cancel`, `GET /client/reservations/:reference`, `PATCH /reservations/:id/confirm`, `PATCH /reservations/:id/refuse`.
+- **Commandes, Paiements TPE & Reçus** : `POST /orders`, `POST /orders/guest`, `POST /orders/guest/track`, `GET /orders/kitchen`, `PATCH /orders/:id/status`, `POST /orders/:id/payments`, `POST /orders/:id/refund`, `GET /orders/:id/receipt`, `GET /orders/:id/receipts/:paymentId/pdf`, `POST /payments/request`, `GET /payments/pending`, `GET /payments/order/:orderId`, `POST /payments/:id/confirm`, `POST /payments/:id/fail`, `GET /orders/table-performance`.
+- **Notifications & Réclamations & Fidélité** : `GET /notifications`, `GET /barista/notifications`, `GET /client/notifications` (`unread-count`, `read-all`, `:id/read`), `GET/POST/PATCH /complaints`, `GET /loyalty/me`, `POST /loyalty/me/rewards/:id/redeem`.
+
+## 6. Événements Socket.IO (`/api/socket.io`)
+
+Authentification par cookie JWT `smartcafe_token` ; rooms isolées `user:<id>` et `role:<role>` (synchronisation multi-instances via `@socket.io/redis-adapter` si `REDIS_URL` est défini) :
+- `reservation.created`, `reservation.accepted`, `reservation.rejected`, `reservation.cancelled`, `reservation.updated`
+- `order.created`, `order.updated`, `order.ready`
+- `payment.completed`, `payment.failed`, `payment.refunded`, `receipt.created`
+- `table.status.updated`, `product.updated`
+- `complaint.created`, `complaint.replied`
+- `notification.created`
+
+---
+
+## 7. Infrastructure AWS & Terraform (`terraform-l5/`)
+
+- **Architecture** : 6 subnets (2 publics ALB/NAT, 2 privés EC2, 2 privés RDS), `LabInstanceProfile`, S3 externes (`s3_photos_bucket`, `s3_deploy_bucket`), SSM Session Manager activé dans `cloud-init-app.sh.tftpl` (`enable_ssh_recovery` pour couper SSH après validation SSM), ElastiCache optionnel (`enable_elasticache = false` par défaut).
+- **2e Load Balancer** : non ajouté car non justifié sur l'architecture monolithique V25 (Nginx sépare déjà `/` et `/api` sur l'EC2).
+- **Diagrammes** : sources PlantUML/Mermaid dans [docs/evolution-20261204/uml/](docs/evolution-20261204/uml/) et diagramme Draw.io dans [smartcafe-aws-architecture.drawio](docs/evolution-20261204/smartcafe-aws-architecture.drawio).
+
+```powershell
+cd terraform-l5
+powershell -ExecutionPolicy Bypass -File .\scripts\01-preflight.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\02-package-app.ps1
+terraform fmt -recursive
+terraform init
+terraform validate
+terraform plan
+```
+
+---
+
+## 8. Limitations connues
+- **OTP SMS** : aucun fournisseur SMS configuré (validation du format téléphonique uniquement).
+- **SMTP** : nécessite des clés/identifiants externes dans `.env` pour un envoi réel (Konnect a été supprimé du code ; mention historique conservée dans les rapports).
+- **Docker / Redis / Terraform CLI** : non installés sur ce poste Windows lors de la validation locale (le fallback MySQL et les tests unitaires Redis ont été exécutés).

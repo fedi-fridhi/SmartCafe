@@ -27,6 +27,13 @@ export class EmailService {
     this.transporter = this.createTransporter();
   }
 
+  async sendVerificationCode(email: string, code: string): Promise<void> {
+    if (!this.transporter) throw new Error('SMTP non configuré');
+    await this.transporter.sendMail({from: this.from, to: email,
+      subject: 'SmartCafé — vérification de votre adresse e-mail',
+      text: `Votre code de vérification SmartCafé : ${code}. Valable 10 minutes, une seule utilisation. Si vous n’avez pas demandé ce code, ignorez ce message.`});
+  }
+
   async sendReservationConfirmation(reservation: ReservationEntity): Promise<EmailDeliveryResult> {
     let outbox = await this.outboxRepo.findOneBy({ reservationId: reservation.id });
     if (!outbox) {
@@ -111,6 +118,10 @@ export class EmailService {
       host,
       port,
       secure,
+      requireTLS: !secure && process.env.SMTP_ALLOW_INSECURE_LOCAL !== 'true',
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 20000,
       auth: user ? { user, pass: password } : undefined,
     });
   }

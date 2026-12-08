@@ -6,12 +6,13 @@ import { UserEntity } from '../users/user.entity.js';
 import { TableEntity } from '../tables/table.entity.js';
 import { ReservationEntity } from './reservation.entity.js';
 import { ReservationsController } from './reservations.controller.js';
+import { GuestVerificationService } from './guest-verification.service.js';
 import { ReservationsService } from './reservations.service.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ReservationEntity, TableEntity, UserEntity]), AuthModule, EmailModule],
   controllers: [ReservationsController],
-  providers: [ReservationsService],
+  providers: [ReservationsService, GuestVerificationService],
   exports: [ReservationsService],
 })
 export class ReservationsModule {}

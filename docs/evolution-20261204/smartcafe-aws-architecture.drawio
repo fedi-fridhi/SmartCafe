@@ -1,0 +1,57 @@
+<mxfile host="app.diagrams.net" modified="2026-12-08T12:15:00.000Z" agent="SmartCafe" version="24.7.17">
+  <diagram id="smartcafe-aws-v25" name="SmartCafe AWS Architecture">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="vpc" value="VPC smartcafe-l5 (10.20.0.0/16) - us-east-1 (2 AZ)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;verticalAlign=top;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="1080" height="680" as="geometry" />
+        </mxCell>
+        <mxCell id="user" value="Client / Staff Browser&#xa;(HTTP:80 / WS /api/socket.io)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="460" y="10" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="igw" value="Internet Gateway (IGW)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="480" y="120" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="pub_tier" value="Public Subnets (2 AZ: 10.20.1.0/24, 10.20.2.0/24)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;verticalAlign=top;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="190" width="1020" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="alb" value="Public ALB&#xa;(smartcafe-l5-alb :80)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="235" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="nat" value="NAT Instance (t3.micro)&#xa;Outbound 443 (npm/SSM/S3)&#xa;Optional SSH Bastion (enable_ssh_recovery)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="700" y="230" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="app_tier" value="Private App Subnets (2 AZ: 10.20.11.0/24, 10.20.12.0/24)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;verticalAlign=top;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="350" width="1020" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2_app" value="EC2 App (t3.small, Private IP, LabInstanceProfile)&#xa;Nginx (:8080) -&gt; Frontend React (:5173) + NestJS API (:3000)&#xa;SSM Agent (Session Manager)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="170" y="400" width="380" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="redis" value="Amazon ElastiCache Redis (Optional: enable_elasticache)&#xa;cache.t3.micro :6379&#xa;SG: ingress TCP 6379 from App SG only" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="660" y="400" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ssm_ep" value="SSM Interface Endpoints (Optional: enable_ssm_vpc_endpoints)&#xa;ssm / ssmmessages / ec2messages (:443)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="660" y="495" width="320" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="data_tier" value="Private Data Subnets (2 AZ: 10.20.21.0/24, 10.20.22.0/24) - No Internet Route" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;verticalAlign=top;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="580" width="1020" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="rds" value="Amazon RDS MySQL 8 (db.t3.micro :3306)&#xa;Source of Truth (Encrypted gp3, Private Only)&#xa;SG: ingress TCP 3306 from App SG only" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="200" y="625" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="External Private S3 Buckets&#xa;s3_deploy_bucket (releases) &amp; s3_photos_bucket (media)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="660" y="630" width="320" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="user" target="igw"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="igw" target="alb"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="alb" target="ec2_app" value=":8080"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="ec2_app" target="rds" value="TCP 3306"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="ec2_app" target="redis" value="TCP 6379"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="ec2_app" target="nat" value="0.0.0.0/0"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="nat" target="igw"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="ec2_app" target="s3" value="HTTPS via NAT"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
