@@ -36,8 +36,8 @@ describe('SocketService.publish — room isolation and notifications', () => {
     };
 
     await svc.publish('payment.completed', { orderId: 10 });
-    expect(emitted).toContainEqual({ rooms: ['role:gerant', 'user:77'], event: 'payment.completed' });
-    expect(emitted).toContainEqual({ rooms: ['role:gerant', 'user:77'], event: 'receipt.created' });
+    expect(emitted).toContainEqual({ rooms: ['role:gerant', 'role:serveur', 'user:77'], event: 'payment.completed' });
+    expect(emitted).toContainEqual({ rooms: ['role:gerant', 'role:serveur', 'user:77'], event: 'receipt.created' });
     expect(emitted).toContainEqual({ rooms: ['user:77'], event: 'notification.created' });
 
     emitted.length = 0;

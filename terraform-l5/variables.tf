@@ -24,6 +24,11 @@ variable "enable_ssm_vpc_endpoints" {
   default     = false
   description = "Optional SSM interface endpoints. Leave false while NAT instance provides outbound 443. Extra hourly cost if enabled."
 }
+variable "enable_secure_elasticache" {
+  type        = bool
+  default     = false
+  description = "Optional private Redis with TLS and AUTH. Separate billable resource from the legacy cluster."
+}
 variable "enable_elasticache" {
   type        = bool
   default     = false

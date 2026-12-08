@@ -1,5 +1,17 @@
 # AWS — étude sans déploiement
 
+## Revue V29 du 8 décembre
+
+Le VPC 10.20.0.0/16 a deux zones et six subnets. Le frontal ALB public cible Nginx sur le port 8080. Sa sonde exige désormais HTTP 200 sur le point de santé NestJS `/api`. Le trafic SQL rejoint RDS via le réseau privé. Le NAT unique sert à la sortie de l’application. Un deuxième ALB ajouterait une dépendance et un coût sans nouveau groupe de cibles à desservir.
+
+Le profil étudiant actuel contient une EC2 applicative, une NAT Instance et une RDS Single-AZ. Terraform ne crée ni Launch Template, ni ASG, ni collecte des journaux applicatifs dans CloudWatch. L’ALB seul ne remplace pas une EC2 défaillante. Le mode actuel sert la démo en HTTP avec Vite et les services sous root. Avant une exposition publique durable, prévoir HTTPS avec ACM, un service applicatif sans privilèges et des secrets récupérés à l’exécution. Le state et les données de démarrage actuels sont sensibles.
+
+Pour une démonstration de résilience autorisée, prévoir un Launch Template et un ASG de deux EC2 dans les subnets applicatifs, associé au target group avec health checks ELB et délai de démarrage. Préparer la base **une seule fois avant démarrage des réplicas**. Le verrou MySQL sérialise les migrations, tandis que la restauration initiale du dump dans cloud-init suppose toujours une seule instance. Partager la clé JWT, les images S3 et Redis pour Socket.IO. Les limites de fréquence en mémoire doivent être partagées avant d’augmenter le nombre de processus. Tester la perte d’une cible sous charge et la reconnexion du navigateur avant de conclure sur la disponibilité. Prévoir un groupe de logs à rétention courte et vérifier les permissions du LabRole. Le NAT unique, la RDS Single-AZ et un cache à un nœud restent des points de panne.
+
+Le profil facultatif `enable_secure_elasticache=true` configure un nœud Redis privé avec TLS, authentification et chiffrement au repos. Les deux options Redis valent false par défaut. L’ancienne adresse Terraform du cluster est conservée. Activer les deux options facture deux caches et dirige l’application vers le cache TLS. Sur une installation existante, contrôler successivement le plan, les droits, le budget, la reconnexion et les événements entre deux processus. La suppression de l’ancien cluster demande une décision distincte. La modification du ZIP ou de la configuration de démarrage peut remplacer l’EC2 applicative (`user_data_replace_on_change`).
+
+Les paramètres RDS demandent le chiffrement, une rétention de sauvegarde et un snapshot final. Les snapshots appartiennent au compte du lab. La reconstruction depuis un autre lab requiert un export accessible ou une copie autorisée et les buckets prérequis. Le packaging standard contient le schéma et les migrations. L’option explicite `-IncludePrivateRestore` ajoute le dump privé à l’archive de déploiement pour une restauration contrôlée. Garder cette archive hors Git.
+
 ## Option A recommandée pour le labo actuel : garder V25
 Flux entrant : navigateur -> IGW -> ALB public :80 -> SG app/Nginx :8080 -> frontend React :5173 ou backend NestJS :3000 (boucle locale) -> RDS MySQL :3306. Les deux subnets data ne possèdent pas de route Internet par défaut. Flux sortant : EC2 privée -> route NAT Instance -> IGW -> npm, SMTP, S3/SSM (si autorisés). Aucun NAT ne remplace un ALB.
 

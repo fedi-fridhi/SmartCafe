@@ -62,7 +62,7 @@ export class TpePaymentsController {
       });
       if (existingPending) {
         if (existingPending.method === dto.method && Number(existingPending.tipAmount) === tip) {
-          return { ...existingPending, clientId: order.clientId };
+          return { ...existingPending, clientId: order.clientId, replayed: true };
         }
         existingPending.status = 'CANCELLED';
         existingPending.confirmedAt = new Date();
@@ -78,7 +78,7 @@ export class TpePaymentsController {
 
       const initialAmount = remainingCents / 100;
       const totalAmount = Math.round((initialAmount + tip) * 100) / 100;
-      const reference = `PAY-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const reference = 'PAY-' + randomUUID().replaceAll('-', '').toUpperCase();
 
       const entity = manager.create(TpePaymentEntity, {
         reference,
@@ -132,19 +132,22 @@ export class TpePaymentsController {
 
   @Post(':id/confirm')
   @Roles('serveur', 'gerant')
-  confirmPayment(
+  async confirmPayment(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ConfirmTpePaymentDto,
     @Req() req: AuthRequest,
   ) {
+    // The immutable order ID lets every settlement path acquire locks in the same order.
+    const request = await this.db.getRepository(TpePaymentEntity).findOne({select:{orderId:true},where:{id}});
+    if (!request) throw new NotFoundException('Demande de paiement introuvable');
     return this.db.transaction(async (manager) => {
+      const order = await manager.findOneOrFail(OrderEntity, {where:{id:request.orderId},lock:{mode:'pessimistic_write'}});
       const paymentReq = await manager.findOne(TpePaymentEntity, {
         where: { id },
         lock: { mode: 'pessimistic_write' },
       });
       if (!paymentReq) throw new NotFoundException('Demande de paiement introuvable');
       if (paymentReq.status === 'COMPLETED') {
-        const order = await manager.findOneByOrFail(OrderEntity, { id: paymentReq.orderId });
         return {
           status: 'COMPLETED',
           orderId: paymentReq.orderId,
@@ -178,7 +181,6 @@ export class TpePaymentsController {
       paymentReq.tpeReference = tpeRef;
       await manager.save(TpePaymentEntity, paymentReq);
 
-      const order = await manager.findOneByOrFail(OrderEntity, { id: paymentReq.orderId });
       return {
         ...recorded,
         paymentRequestId: paymentReq.id,

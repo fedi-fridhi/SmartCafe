@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import mysql from 'mysql2/promise';
 const db = await mysql.createConnection({host:process.env.DB_HOST ?? '127.0.0.1',port:Number(process.env.DB_PORT ?? 3306),user:process.env.DB_USERNAME ?? 'smartcafe_user',password:process.env.DB_PASSWORD ?? '',database:process.env.DB_DATABASE ?? 'smartcafe_db',multipleStatements:true});
 try {
+  const [[{ acquired }]] = await db.query("SELECT GET_LOCK(CONCAT('smartcafe:migrate:',DATABASE()),60) acquired");
+  if (Number(acquired)!==1) throw new Error('Migration déjà en cours. Réessayer après sa fin.');
   // Fail rather than merge or delete accounts if normalization would collide.
   const [duplicates] = await db.query('SELECT COUNT(*) AS n FROM (SELECT LOWER(TRIM(email)) FROM users GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1) AS d');
   if (Number(duplicates[0].n)) throw new Error('E-mails normalisés en conflit : résolution manuelle nécessaire. Aucun compte supprimé.');
@@ -18,8 +20,15 @@ try {
   const [notifRoleCol] = await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='notifications' AND column_name='recipient_role'");
   if (!notifRoleCol.length) await db.query("ALTER TABLE notifications ADD COLUMN recipient_role VARCHAR(20) NULL DEFAULT NULL AFTER recipient_user_id, ADD INDEX ix_notification_role (recipient_role, created_at)");
   await db.query(await readFile(new URL('../migrations/20261208_038_tpe_payments.sql',import.meta.url),'utf8'));
-  const [costCol] = await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='products' AND column_name='cost_price'");
-  if (!costCol.length) await db.query(await readFile(new URL('../migrations/20261208_036_product_cost_and_occupancy.sql',import.meta.url),'utf8'));
+  const costMigration=await readFile(new URL('../migrations/20261208_036_product_cost_and_occupancy.sql',import.meta.url),'utf8');
+  for (const statement of costMigration.split(';').map(s=>s.trim()).filter(Boolean)) {
+    const add=/^ALTER TABLE (\w+)\s+ADD COLUMN (\w+)/i.exec(statement);
+    if (add) {
+      const [columns]=await db.query('SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND column_name=?',[add[1],add[2]]);
+      if (columns.length) continue;
+    }
+    await db.query(statement);
+  }
   const [tips] = await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='payment_records' AND column_name='tip'");
   if (!tips.length) await db.query(await readFile(new URL('../migrations/20261208_033_payment_tip.sql',import.meta.url),'utf8'));
   console.log('Migration vérification e-mail appliquée. Aucun compte déclaré vérifié automatiquement.');

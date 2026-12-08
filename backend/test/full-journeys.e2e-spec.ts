@@ -307,5 +307,17 @@ describe('SmartCafé Full HTTP + MySQL End-to-End Journeys', () => {
     expect(Number(row.tips)).toBe(2.5);
     expect(Number(row.costOfGoods)).toBe(5);
     expect(Number(row.grossProfit)).toBe(11);
+
+    // Independent table locks force both transactions to contend on the product.
+    const otherTable = await db.query("INSERT INTO cafe_tables(table_number,capacity,zone) VALUES (?,2,'Test')",[tableNumber+100000000]);
+    createdTableIds.push(otherTable.insertId);
+    await db.query('UPDATE products SET stock_quantity=1 WHERE id=?',[productId]);
+    const attempts = await Promise.all([tableId,otherTable.insertId].map(id =>
+      request(app.getHttpServer()).post('/api/orders').set('Cookie',client2Cookie)
+        .send({tableId:id,items:[{productId,quantity:1}]})));
+    for (const attempt of attempts) if (attempt.status===201) createdOrderIds.push(attempt.body.id);
+    expect(attempts.map(attempt=>attempt.status).sort()).toEqual([201,409]);
+    const [inventory]=await db.query('SELECT stock_quantity FROM products WHERE id=?',[productId]);
+    expect(inventory.stock_quantity).toBe(0);
   }, 45000);
 });

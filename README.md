@@ -68,8 +68,12 @@ npm run dev
 cd backend
 npm run lint
 npm run build
-npm test -- --runInBand
-npm run test:e2e -- --runInBand
+node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand
+# PowerShell si mysqld.exe est installé hors PATH
+$env:MYSQLD='C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe'
+node scripts/test-isolated-mysql.mjs
+# Après compilation du backend, avec les dépendances du frontend installées
+node scripts/test-isolated-mysql.mjs --edge
 
 # Frontend : build et tests unitaires
 cd frontendcafe
@@ -121,4 +125,4 @@ terraform plan
 ## 8. Limitations connues
 - **OTP SMS** : aucun fournisseur SMS configuré (validation du format téléphonique uniquement).
 - **SMTP** : nécessite des clés/identifiants externes dans `.env` pour un envoi réel (Konnect a été supprimé du code ; mention historique conservée dans les rapports).
-- **Docker / Redis / Terraform CLI** : non installés sur ce poste Windows lors de la validation locale (le fallback MySQL et les tests unitaires Redis ont été exécutés).
+- **Redis** demande un serveur pour les essais réseau. Le mode local utilise MySQL quand Redis est indisponible. Terraform 1.9.8 a été validé localement avec les versions de providers verrouillées.

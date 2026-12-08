@@ -6,14 +6,16 @@ import type { Product } from './product.types.js';
 @Injectable()
 export class CatalogCache implements OnModuleDestroy {
   private client?: RedisClientType;
+  private closing = false;
   private readonly generation = 'smartcafe:'+ (process.env.DB_DATABASE ?? 'smartcafe_db')+':catalog:generation';
   constructor() {
     const url = process.env.REDIS_URL;
-    if (url) void this.connect(url);
+    if (url) void this.connect(url).catch(()=>{ /* MySQL remains available. */ });
   }
   private async connect(url: string) {
     // Lazily imported so an unconfigured Redis never starts a reconnect loop or timer.
     const { createClient } = await import('redis');
+    if (this.closing) return;
     const client = createClient({url, disableOfflineQueue:true, socket:{connectTimeout:1000}});
     client.on('error', () => { /* Reads fall back to MySQL while Redis reconnects. */ });
     this.client = client;
@@ -39,5 +41,5 @@ export class CatalogCache implements OnModuleDestroy {
       try { await this.client.set(this.generation,randomUUID()); } catch { /* Prior generation expires by TTL. */ }
     }
   }
-  onModuleDestroy() { try { this.client?.destroy(); } catch { /* already closed */ } }
+  onModuleDestroy() { this.closing = true; try { this.client?.destroy(); } catch { /* already closed */ } }
 }

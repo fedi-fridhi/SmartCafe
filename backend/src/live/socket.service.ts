@@ -13,6 +13,7 @@ export class SocketService implements OnApplicationShutdown {
   private io?: SocketServer;
   private readonly logger = new Logger(SocketService.name);
   private closeRedis?: () => void;
+  private closing = false;
   constructor(private jwt: JwtService, private db: DataSource, private verification: EmailVerificationService) {}
 
   attach(server: Server, origin: (origin: string | undefined, cb: (err: Error | null, allowed?: boolean) => void) => void) {
@@ -38,7 +39,7 @@ export class SocketService implements OnApplicationShutdown {
       const timer = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.expires - Date.now()));
       socket.once('disconnect', () => clearTimeout(timer));
     });
-    if (process.env.REDIS_URL) void this.connectRedis(io, process.env.REDIS_URL);
+    if (process.env.REDIS_URL) void this.connectRedis(io, process.env.REDIS_URL).catch(()=>this.logger.warn('Adaptateur Redis indisponible'));
   }
 
   private async connectRedis(io: SocketServer, url: string) {
@@ -47,7 +48,8 @@ export class SocketService implements OnApplicationShutdown {
       import('redis'),
       import('@socket.io/redis-adapter'),
     ]);
-    const publisher = createClient({ url });
+    if (this.closing) return;
+    const publisher = createClient({ url, disableOfflineQueue:true });
     const subscriber = publisher.duplicate();
     const clients = [publisher, subscriber];
     // Always destroy, even mid-reconnect: an unavailable Redis keeps a deadline timer
@@ -60,7 +62,8 @@ export class SocketService implements OnApplicationShutdown {
     for (const client of clients) client.on('error', () => this.logger.debug('Redis indisponible'));
     try {
       await Promise.all(clients.map(client => client.connect()));
-      io.adapter(createAdapter(publisher, subscriber));
+      if (this.closing) return;
+      io.adapter(createAdapter(publisher, subscriber,{key:'smartcafe:'+ (process.env.DB_DATABASE ?? 'smartcafe_db')+':socket.io'}));
       for (const socket of io.sockets.sockets.values()) await socket.join([socket.id, ...socket.data.rooms]);
     } catch { this.logger.warn('Synchronisation Redis indisponible'); }
   }
@@ -68,7 +71,7 @@ export class SocketService implements OnApplicationShutdown {
   async publish(event: string, result: {clientId?:number; orderId?:number}) {
     if (!this.io) return;
     const rooms = ['role:gerant'];
-    if (!event.startsWith('payment.') && !event.startsWith('complaint.')) rooms.push('role:serveur');
+    if (!event.startsWith('complaint.')) rooms.push('role:serveur');
     if (event.startsWith('order.')) rooms.push('role:barista');
     let clientId = result.clientId;
     if (event.startsWith('payment.') && result.orderId) {
@@ -90,6 +93,7 @@ export class SocketService implements OnApplicationShutdown {
   }
 
   async onApplicationShutdown() {
+    this.closing = true;
     await this.io?.close();
     this.closeRedis?.();
   }

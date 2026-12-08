@@ -11,8 +11,8 @@ resource "aws_lb_target_group" "app" {
   protocol = "HTTP"
   vpc_id   = aws_vpc.main.id
   health_check {
-    path                = "/"
-    matcher             = "200-399"
+    path                = "/api"
+    matcher             = "200"
     interval            = 30
     healthy_threshold   = 2
     unhealthy_threshold = 5
@@ -53,7 +53,7 @@ resource "aws_instance" "app" {
     db_user       = var.db_username
     db_password   = var.db_password
     jwt_secret    = var.jwt_secret
-    redis_url     = var.enable_elasticache ? "redis://${aws_elasticache_cluster.redis[0].cache_nodes[0].address}:6379" : ""
+    redis_url     = local.redis_url
     release_md5   = filemd5("${path.module}/${var.application_zip_path}")
   })
   depends_on                  = [aws_route_table_association.app, aws_route_table_association.public, aws_s3_object.app]

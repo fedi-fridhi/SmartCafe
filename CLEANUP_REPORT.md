@@ -79,10 +79,30 @@ Méthode : fichiers `.ts/.tsx/.css/.js` sous `backend/src` + `frontendcafe/src`.
 | Métrique | Valeur mesurée |
 |---|---|
 | Fichiers sources | 144 |
-| Lignes | 8 015 |
-| Octets | 474 432 |
+| Lignes | 8 024 |
+| Octets | 474 953 |
 | Assets frontend | 1 (`hero.jpg`) |
 | Images backend | 12 (toutes référencées par seeds/migrations, y compris `*-smartcafe.jpg` via la migration 025) |
 
 > Les images `backend/public/images/*-smartcafe.jpg` sont conservées : la migration `20261118_025_photos_individuelles_facultatif.sql` les référence.
+
+## 7. Correctifs de validation finale (08/12/2026 16:08)
+
+Aucune nouvelle suppression de fichier/dépendance : cette passe corrige des défauts détectés par la validation navigateur et le packaging.
+
+### Correctifs
+- `frontendcafe/src/services/api.ts` : résolution de l'URL API en développement basée sur `import.meta.env.DEV` (au lieu de « port ≠ 8080 »). Un serveur Vite sur un autre port n'appelle plus `/api` sans proxy ; le build de production reste sur `/api` (Nginx same-origin).
+- `frontendcafe/src/components/menu/ProductCard.tsx` + `frontendcafe/src/routes/gerant.tsx` : placeholder visuel (`ShoppingBag`/`ImagePlus`) quand `product.image` est vide, au lieu d'un `<img src="">` (supprime l'avertissement console et les images cassées).
+- `terraform-l5/scripts/02-package-app.ps1` :
+  - lecture du lockfile backend sans `ConvertFrom-Json` (incompatible PowerShell 5.1 sur ce fichier) ;
+  - exclusion de `.wrangler/` (artefact Windows généré avec chemins `..\..\.output`) ;
+  - vérifications obligatoires : `frontendcafe/bun.lock` et `backend/migrations/20261208_038_tpe_payments.sql`.
+- `.gitignore` : exception `!backend/migrations/20261118_018_reconcile_exported_schema.sql` pour versionner cette migration historique (la règle `*export*.sql` visait les dumps).
+
+### Vérifications associées
+- `tsc --noEmit --noUnusedLocals --noUnusedParameters` frontend : **0 erreur** ; `npm run build` + `npm test` : **PASS**.
+- Navigateur Edge/CDP : 5 pages visiteur + 4 rôles, **0 erreur console/HTTP** après correctifs.
+- Packaging : ZIP **239 entrées / 1,29 Mo**, lockfiles + 40 migrations + 12 images, **sans** `.env`, `node_modules` ni `.wrangler`.
+- Aucun `terraform apply/destroy`, aucun push Git.
+
 

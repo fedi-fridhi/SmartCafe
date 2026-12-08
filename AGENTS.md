@@ -30,9 +30,24 @@ npm test
 
 ## Règles de test
 - Utiliser une base **MySQL locale de test dédiée** ; ne jamais pointer sur la production.
+- Depuis `backend/`, `node scripts/test-isolated-mysql.mjs` démarre un MySQL temporaire sur loopback, restaure le schéma et exécute Jest en série. Renseigner `MYSQLD` si nécessaire. Le garde Jest exige un hôte local explicite et une base nommée `smartcafe_e2e` ou préfixée `smartcafe_e2e_`.
 - Ne jamais lancer plusieurs suites E2E en parallèle (`--runInBand` obligatoire).
 - Ne pas utiliser `--forceExit` : corriger les fuites (fermer TypeORM, Socket.IO, Redis, transactions, serveurs HTTP) dans `try/finally` et `app.close()`.
 - Les tests E2E nécessitent MySQL ; Redis/SMTP/SMS/TPE matériel peuvent être indisponibles (fallback/stub documenté).
+- Validation navigateur : Playwright et Chrome sont absents ; **Edge headless + CDP** fonctionne (`msedge.exe --headless=new --remote-debugging-port=9222`). Ne pas installer de dépendance pour cela.
+
+## Environnement local (poste actuel)
+- Port `8080` occupé par Oracle `TNSLSNR` : lancer Vite sur `5173` (`bun run dev -- --port 5173 --strictPort`) et ajouter `http://localhost:5173` à `CORS_ORIGIN` dans `backend/.env`.
+- Redis : `docker compose up -d redis` (Docker Desktop requis), puis `REDIS_URL=redis://127.0.0.1:6379`.
+- Terraform absent du PATH ; AWS Academy expiré (`ExpiredToken`). Ne pas installer ni régénérer de credentials sans autorisation.
+- Git : dépôt local branche `smartcafe-final`, tag `pre-aws-validation-20261208`. **Aucun push distant sans autorisation.**
+
+## Packaging
+```powershell
+cd terraform-l5
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\02-package-app.ps1
+```
+L'archive `app_artifacts/smartcafe-app.zip` doit contenir les lockfiles, les 40 migrations (dont `20261208_038_tpe_payments.sql`) et les images, et exclure `.env`, `node_modules`, `.output`, `.wrangler`.
 
 ## Architecture à préserver
 - `GET /api` (`AppController`) sert de health check au cloud-init AWS et au test `app.e2e-spec.ts` : ne pas le supprimer.

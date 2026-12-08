@@ -4,9 +4,9 @@ import * as mock from "@/data/mock";
 // Local network support: mobile visitors use the PC LAN IP instead of their own localhost.
 // In deployment, explicitly configure VITE_API_URL (same-origin proxy is preferred).
 const API_URL = import.meta.env["VITE_API_URL"] ||
-  (typeof window !== "undefined" && window.location.port !== "8080"
-    ? "/api" // Same-origin behind the Terraform L5 Nginx reverse proxy
-    : `http://${typeof window === "undefined" ? "localhost" : window.location.hostname}:3000/api`);
+  (import.meta.env.DEV
+    ? `http://${typeof window === "undefined" ? "localhost" : window.location.hostname}:3000/api`
+    : "/api"); // Production: same-origin behind the Terraform L5 Nginx reverse proxy
 const apiOrigin = new URL(API_URL, typeof window === 'undefined' ? 'http://localhost' : window.location.origin).origin;
 function normalizeProduct<T extends { image: string }>(product: T): T {
   let image = product.image || "";

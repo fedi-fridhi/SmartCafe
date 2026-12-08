@@ -263,6 +263,9 @@ export class OrdersService {
       }
       if (order.status === 'annulee' || order.paymentStatus === 'rembourse') throw new ConflictException('Commande annulée ou remboursée');
       if (order.paymentStatus === 'paye' || order.status === 'payee') throw new ConflictException('Déjà réglée');
+      if (!transaction && (await manager.query("SELECT id FROM tpe_payment_requests WHERE order_id=? AND status='PENDING' LIMIT 1 FOR UPDATE", [id])).length) {
+        throw new ConflictException('Confirmez ou annulez d’abord la demande de paiement en attente.');
+      }
       const paid = await manager.query('SELECT COALESCE(SUM(amount), 0) AS total FROM payment_records WHERE order_id = ? AND kind = ?', [id, 'payment']);
       const totalCents = Math.round(Number(order.total) * 100);
       const paidCents = Math.round(Number(paid[0].total) * 100);

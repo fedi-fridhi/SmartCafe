@@ -105,6 +105,8 @@ describe('Physical TPE Payment Workflow (E2E + MySQL)', () => {
       .expect(201);
     expect(failReq.body.status).toBe('PENDING');
     expect(Number(failReq.body.totalAmount)).toBe(15);
+    await request(app.getHttpServer()).post(`/api/orders/${orderId}/payments`).set('Cookie',serveur.cookie)
+      .send({method:'especes',amount:12,requestKey:randomUUID()}).expect(409);
 
     // 2. Client CANNOT confirm their own payment (403)
     await request(app.getHttpServer())

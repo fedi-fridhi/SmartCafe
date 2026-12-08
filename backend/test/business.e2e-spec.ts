@@ -33,7 +33,7 @@ it('MySQL : réservation, réclamation, service, deux encaissements, reçu et d�
     const [clientId,staffId] = await Promise.all(['client','gerant'].map(async role=>(await query('INSERT INTO users(name,email,password_hash,role) VALUES (?,?,?,?)',['Test',role+tag+'@example.test','inactif',role])).insertId));
     const tableNumber=1000000+randomBytes(3).readUIntBE(0,3);
     const tableId=(await query("INSERT INTO cafe_tables(table_number,capacity,zone) VALUES (?,4,'Test')",[tableNumber])).insertId;
-    await query("INSERT INTO products(id,name,description,price,category,image) VALUES (?,'Test','Test',10,'cafes','')",[productId]);
+    await query("INSERT INTO products(id,name,description,price,cost_price,category,image) VALUES (?,'Test','Test',10,3,'cafes','')",[productId]);
     const mail = {sendReservationConfirmation:async()=>{}} as unknown as EmailService;
     const guest=new GuestVerificationService(scope,mail);
     const bookings=new ReservationsService(manager.getRepository(ReservationEntity),scope,mail,guest);
@@ -68,5 +68,11 @@ it('MySQL : réservation, réclamation, service, deux encaissements, reçu et d�
     const [{today}]=await query("SELECT DATE_FORMAT(CURRENT_DATE(),'%Y-%m-%d') AS today");
     const stats=(await tablePerformance(scope,today,today)).find((r:any)=>r.tableNumber===tableNumber);
     expect([Number(stats.revenue),Number(stats.tips),Number(stats.averageBasket)]).toEqual([10,1,10]);
+    await query('UPDATE payment_records SET created_at=CURRENT_DATE()-INTERVAL 1 DAY WHERE request_key=?',[key]);
+    const [{yesterday}]=await query("SELECT DATE_FORMAT(CURRENT_DATE()-INTERVAL 1 DAY,'%Y-%m-%d') AS yesterday");
+    const previous=(await tablePerformance(scope,yesterday,yesterday)).find((r:any)=>r.tableNumber===tableNumber);
+    const current=(await tablePerformance(scope,today,today)).find((r:any)=>r.tableNumber===tableNumber);
+    expect([Number(previous.revenue),Number(previous.costOfGoods),previous.averageBasket]).toEqual([4,0,null]);
+    expect([Number(current.revenue),Number(current.costOfGoods),Number(current.averageBasket)]).toEqual([6,3,10]);
   } finally {await runner.rollbackTransaction();await runner.release();await module.close();}
 },30000);

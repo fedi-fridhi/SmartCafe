@@ -37,7 +37,13 @@ export function ProductCard({ product }: { product: Product }) {
           onClick={() => setDetailsOpen(true)}
           className="relative block aspect-square w-full cursor-pointer overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
-          <img src={product.image} alt={product.name} loading="lazy" width={816} height={816} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/smartcafe-icon.svg"; }} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          {product.image ? (
+            <img src={product.image} alt={product.name} loading="lazy" width={816} height={816} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/smartcafe-icon.svg"; }} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          ) : (
+            <div aria-hidden="true" className="flex h-full w-full items-center justify-center bg-[#f4e9de] text-[#9c6b43]">
+              <ShoppingBag className="h-12 w-12" />
+            </div>
+          )}
           {product.bestseller && <span className="absolute left-3 top-3 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">Best-seller</span>}
           <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#37251c] opacity-100 shadow sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"><Eye className="h-3.5 w-3.5" /> Voir détails</span>
         </button>
@@ -59,7 +65,13 @@ export function ProductCard({ product }: { product: Product }) {
         <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto rounded-[1.75rem] border-[#eadbcb] bg-[#fffaf5] p-0 shadow-2xl sm:rounded-[2rem]">
           <div className="grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="aspect-[4/3] overflow-hidden bg-[#f4e9de] sm:aspect-auto sm:min-h-[330px]">
-              <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
+              {product.image ? (
+                <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
+              ) : (
+                <div aria-hidden="true" className="flex h-full w-full items-center justify-center text-[#9c6b43]">
+                  <ShoppingBag className="h-14 w-14" />
+                </div>
+              )}
             </div>
             <div className="flex flex-col justify-center gap-4 p-6 sm:p-8">
               <DialogHeader className="text-left">

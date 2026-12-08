@@ -36,5 +36,5 @@ output "private_app_ip" {
   value = aws_instance.app.private_ip
 }
 output "elasticache_endpoint" {
-  value = var.enable_elasticache ? "${aws_elasticache_cluster.redis[0].cache_nodes[0].address}:6379" : null
+  value = local.redis_endpoint == null ? null : "${local.redis_endpoint}:6379"
 }
