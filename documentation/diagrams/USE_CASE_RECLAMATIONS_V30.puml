@@ -1,0 +1,43 @@
+@startuml
+left to right direction
+actor Client
+actor Guest
+actor "Gérant" as G
+actor Serveur
+actor Barista
+rectangle SmartCafe {
+ usecase "Consulter mes réclamations" as History
+ usecase "Déposer une réclamation" as Create
+ usecase "Répondre à une réclamation ouverte" as Reply
+ usecase "Vérifier la référence ou la commande\net le code privé" as Verify
+ usecase "Gérer les réclamations" as Manage
+ usecase "Répondre / résoudre / rejeter" as Decide
+ usecase "Commander" as Order
+ usecase "Autoriser l'occupation" as Pair
+ usecase "Demander une validation exceptionnelle" as Ask
+ usecase "Décider de la demande" as Approve
+ usecase "Délivrer le code exceptionnel" as Issue
+ usecase "Confirmer le code exceptionnel" as Confirm
+ usecase "Préparer une commande finalisée" as Prepare
+}
+Client -- History
+Client -- Create
+Client -- Reply
+Guest -- History
+Guest -- Create
+Guest -- Reply
+Guest -- Verify
+note right of Verify : Si aucune session vérifiée
+G -- Manage
+G -- Decide
+Client -- Order
+Guest -- Order
+Serveur -- Pair
+Ask ..> Order : <<extend>>\n[dépassement admissible]
+G -- Approve
+Serveur -- Issue
+Client -- Confirm
+Guest -- Confirm
+Barista -- Prepare
+note right of Confirm : Accord du gérant, code délivré,\nvalidation serveur et transaction
+@enduml

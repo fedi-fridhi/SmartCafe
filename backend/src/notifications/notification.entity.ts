@@ -10,7 +10,7 @@ export class NotificationEntity {
   @Column({ length: 180 }) title: string;
   @Column({ type: 'text' }) message: string;
   @Column({ name: 'recipient_user_id', type: 'int', unsigned: true, nullable: true }) recipientUserId: number | null;
-  @Column({ name: 'recipient_role', type: 'varchar', length: 20, nullable: true }) recipientRole: 'gerant' | 'barista' | null;
+  @Column({ name: 'recipient_role', type: 'varchar', length: 20, nullable: true }) recipientRole: 'gerant' | 'barista' | 'serveur' | null;
   @Column({ name: 'resource_id', type: 'int', unsigned: true, nullable: true }) resourceId: number | null;
   @Column({ name: 'read_at', type: 'datetime', nullable: true }) readAt: Date | null;
   @CreateDateColumn({ name: 'created_at' }) createdAt: Date;

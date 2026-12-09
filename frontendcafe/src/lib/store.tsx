@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { beginAccountChange, endAccountChange } from "./guest-session-queue";
 import * as mock from "@/data/mock";
 import { api, type AuthUser, type RegistrationResult, type ReservationRecord, type TableRecord } from "@/services/api";
 
@@ -20,7 +21,8 @@ interface Store {
   setTables: React.Dispatch<React.SetStateAction<mock.CafeTable[]>>;
   reservations: mock.Reservation[];
   setReservations: React.Dispatch<React.SetStateAction<mock.Reservation[]>>;
-  reloadReservations: () => void;
+  reloadReservations: () => Promise<void>;
+  reservationsError: string | null;
   orders: mock.Order[];
   setOrders: React.Dispatch<React.SetStateAction<mock.Order[]>>;
   cart: CartLine[];
@@ -30,6 +32,8 @@ interface Store {
 }
 
 const Ctx = createContext<Store | null>(null);
+export function clearLegacyGuestStorage(){try{for(const key of ['smartcafe_guest_order','smartcafe_guest_reservation']){sessionStorage.removeItem(key);localStorage.removeItem(key);}}catch{/* restricted storage */}}
+
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<mock.Role | null>(null);
@@ -40,6 +44,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [productsError, setProductsError] = useState<string | null>(null);
   const [tables, setTables] = useState<mock.CafeTable[]>([]);
   const [reservations, setReservations] = useState<mock.Reservation[]>([]);
+  const [reservationsError, setReservationsError] = useState<string | null>(null);
+  const reservationRequest = useRef(0);
+  const orderRequest = useRef(0);
   const [orders, setOrders] = useState<mock.Order[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
 
@@ -54,13 +61,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const mapReservation = (reservation: ReservationRecord): mock.Reservation => {
     const startsAt = new Date(reservation.startsAt);
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone:'Africa/Tunis', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(startsAt).map(p => [p.type,p.value]));
     return {
       id: String(reservation.id),
       reference: reservation.reference,
       clientName: reservation.visitorName,
       email: reservation.email,
-      date: startsAt.toISOString().slice(0, 10),
-      time: startsAt.toTimeString().slice(0, 5),
+      date: `${parts['year']}-${parts['month']}-${parts['day']}`,
+      time: `${parts['hour']}:${parts['minute']}`,
       people: reservation.partySize,
       tableId: String(reservation.tableId),
       status: reservation.status,
@@ -87,12 +95,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     api.getTables().then((items) => setTables(items.map(mapTable))).catch(() => setTables([]));
   }, []);
 
-  const reloadReservations = useCallback(() => {
-    api.getReservations().then((items) => setReservations(items.map(mapReservation))).catch(() => setReservations([]));
+  const reloadReservations = useCallback(async () => {
+    const request = ++reservationRequest.current;
+    try {
+      const items = await api.getReservations();
+      if (request !== reservationRequest.current) return;
+      setReservations(items.map(mapReservation));
+      setReservationsError(null);
+    } catch (reason) {
+      if (request === reservationRequest.current) setReservationsError(reason instanceof Error ? reason.message : "Impossible de charger les réservations.");
+    }
   }, []);
 
   const reloadOrders = useCallback(() => {
-    api.getOrders().then((items) => setOrders(items.map((order) => ({
+    const request=++orderRequest.current;
+    api.getOrders().then((items) => {if(request!==orderRequest.current)return;setOrders(items.map((order) => ({
       id: String(order.id),
       tableId: String(order.tableId),
       clientName: `Table ${order.tableId}`,
@@ -100,10 +117,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       status: order.status,
       paymentStatus: order.paymentStatus,
       createdAt: new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-    })))).catch(() => setOrders([]));
+    })));}).catch(() => {if(request===orderRequest.current)setOrders([]);});
   }, []);
 
   useEffect(() => {
+    clearLegacyGuestStorage();
     api.getCurrentUser()
       .then((currentUser) => {
         try {
@@ -123,12 +141,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if(authLoading)return;
+    if(role==='barista' || role==='serveur' || role==='admin'){setProducts([]);setProductsLoading(false);setProductsError(null);return;}
     reloadProducts();
-  }, [reloadProducts]);
+  }, [reloadProducts, authLoading, role]);
 
   useEffect(() => {
+    if(authLoading)return;
+    if(role==='barista' || role==='admin'){setTables([]);return;}
     reloadTables();
-  }, [reloadTables]);
+  }, [reloadTables, authLoading, role]);
 
   useEffect(() => {
     if (user && (user.role === "serveur" || user.role === "gerant")) {
@@ -145,25 +167,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem('smartcafe_guest_order');
       localStorage.removeItem('smartcafe_guest_reservation');
       sessionStorage.removeItem('smartcafe.client.tab');
+      sessionStorage.removeItem('smartcafe.gerant.tab');
     } catch { /* Private mode may restrict storage. */ }
   };
 
   const resetAccountData = () => {
+    reservationRequest.current += 1;
+    orderRequest.current += 1;
+    setReservationsError(null);
     setReservations([]);
     setOrders([]);
     setCart([]);
   };
 
   const login = async (email: string, password: string) => {
+    await beginAccountChange();
+    try {
     const currentUser = await api.login(email, password);
     clearPrivateBrowserSession();
     resetAccountData();
     setUser(currentUser);
     setRole(currentUser.role);
     return currentUser;
+    }finally{endAccountChange();}
   };
 
   const registerClient = async (account: { name: string; email: string; password: string }) => {
+    await beginAccountChange();
+    try {
     const currentUser = await api.registerClient(account);
     if ("verificationRequired" in currentUser) return currentUser;
     clearPrivateBrowserSession();
@@ -171,14 +202,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setUser(currentUser);
     setRole(currentUser.role);
     return currentUser;
+    }finally{endAccountChange();}
   };
 
   const logout = async () => {
+    await beginAccountChange();
+    try {
     await api.logout();
     clearPrivateBrowserSession();
     resetAccountData();
     setUser(null);
     setRole(null);
+    }finally{endAccountChange();}
   };
 
   const addToCart = (id: string) =>
@@ -187,7 +222,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCart((c) => c.flatMap((l) => (l.productId !== id ? [l] : l.qty > 1 ? [{ ...l, qty: l.qty - 1 }] : [])));
 
   return (
-    <Ctx.Provider value={{ role, user, authLoading, login, registerClient, logout, products, setProducts, productsLoading, productsError, reloadProducts, tables, setTables, reservations, setReservations, reloadReservations, orders, setOrders, cart, addToCart, removeFromCart, clearCart: () => setCart([]) }}>
+    <Ctx.Provider value={{ role, user, authLoading, login, registerClient, logout, products, setProducts, productsLoading, productsError, reloadProducts, tables, setTables, reservations, setReservations, reloadReservations, reservationsError, orders, setOrders, cart, addToCart, removeFromCart, clearCart: () => setCart([]) }}>
       {children}
     </Ctx.Provider>
   );

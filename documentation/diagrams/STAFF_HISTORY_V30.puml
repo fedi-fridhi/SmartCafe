@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+actor Guest
+actor Client
+actor Serveur
+actor Barista
+actor Gerant as "Gérant"
+rectangle SmartCafe {
+ usecase "Consulter / lire / masquer\nmes notifications" as N
+ usecase "Consulter mes encaissements" as P
+ usecase "Consulter les encaissements\npar employé" as G
+ usecase "Archiver / restaurer\ncommandes terminées" as A
+ usecase "Consulter l'historique financier" as H
+ usecase "Passer une commande définitive" as O
+ usecase "Enregistrer confirmation\ndans la file e-mail" as E
+ usecase "Retrouver suivi et reçu\navec preuve privée" as S
+}
+Guest --> N
+Client --> N
+Serveur --> N
+Barista --> N
+Gerant --> N
+Serveur --> P
+Gerant --> G
+Serveur --> A
+Barista --> A
+Gerant --> H
+Guest --> O
+Client --> O
+O ..> E : <<include>>\nsi e-mail vérifié
+Guest --> S
+note right of A
+Etat par employé et rôle uniquement.
+Aucune modification des ventes,
+paiements, stocks ou occupations.
+end note
+@enduml

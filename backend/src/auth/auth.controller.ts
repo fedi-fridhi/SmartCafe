@@ -8,7 +8,10 @@ import {
   Req,
   Res,
   UseGuards,
+  Optional,
 } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { clearGuestSession, sessionCookieOptions } from './guest-session.js';
 import type { Request, Response } from 'express';
 import { EmailVerificationService } from './email-verification.service.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
@@ -26,7 +29,9 @@ const COOKIE_NAME = 'smartcafe_token';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService, private readonly verification: EmailVerificationService) {}
+  constructor(private readonly authService: AuthService, private readonly verification: EmailVerificationService, @Optional() private readonly db?:DataSource) {}
+
+  private async clearGuest(req:Request,res:Response){if(this.db)await clearGuestSession(this.db,req,res);}
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
@@ -41,6 +46,8 @@ export class AuthController {
       try { await this.verification.request(user); } catch { /* L'utilisateur peut renvoyer le code depuis l'écran de vérification. */ }
       return {verificationRequired: true as const};
     }
+    await this.clearGuest(req,res);
+    await this.authService.revoke(req.cookies?.[COOKIE_NAME]);
     const token = this.authService.createToken(user);
     res.cookie(COOKIE_NAME, token, {
       httpOnly: true,
@@ -72,6 +79,8 @@ export class AuthController {
     checkGuestAttempts('login-email', normalizeEmail(dto.email), 20);
     const user = await this.authService.validateCredentials(dto.email, dto.password);
     await this.verification.assertVerified(user);
+    await this.clearGuest(req,res);
+    await this.authService.revoke(req.cookies?.[COOKIE_NAME]);
     const token = this.authService.createToken(user);
 
     res.cookie(COOKIE_NAME, token, {
@@ -108,8 +117,10 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie(COOKIE_NAME, { httpOnly: true, sameSite: 'lax' });
+  async logout(@Res({ passthrough: true }) res: Response,@Req() req:Request) {
+    await this.clearGuest(req,res);
+    await this.authService.revoke(req.cookies?.[COOKIE_NAME]);
+    res.clearCookie(COOKIE_NAME, sessionCookieOptions());
     return { ok: true };
   }
 

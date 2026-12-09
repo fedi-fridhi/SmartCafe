@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/services/api";
+import { accountHome } from "@/lib/role-routing";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/connexion")({
@@ -46,7 +47,7 @@ function LoginPage() {
         ? await registerClient({ name, email, password })
         : await login(email, password);
       if ("verificationRequired" in user) { setRegistering(false); setVerifying(true); setNotice("Compte créé. Un code a été demandé ; vérifiez votre boîte e-mail ou renvoyez-le ci-dessous."); return; }
-      navigate({ to: user.role === "barista" ? "/barista" : user.role === "admin" || user.role === "gerant" ? "/gerant" : user.role === "serveur" ? "/serveur" : "/client" });
+      navigate({ to: accountHome(user.role), replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Opération impossible.");
     } finally {

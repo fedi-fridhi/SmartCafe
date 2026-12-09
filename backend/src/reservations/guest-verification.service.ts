@@ -8,14 +8,19 @@ import { equalHash, normalizeEmail, newVerificationCode, verificationHash, requi
 @Injectable()
 export class GuestVerificationService {
   constructor(@InjectDataSource() private readonly db: DataSource, private readonly email: EmailService) {}
-  get required() { return requiresEmailVerification(process.env); }
+  get required() { return process.env.NODE_ENV !== 'test' || requiresEmailVerification(process.env); }
   private hash(address: string, code: string) { return verificationHash(process.env.JWT_SECRET ?? '', 0, address, code); }
   private proofHash(proof: string) { return createHash('sha256').update(proof).digest('hex'); }
+  private async assertGuestAddress(manager:EntityManager,address:string) {
+    const [existing] = await manager.query("SELECT id,role FROM users WHERE email=? LIMIT 1 FOR UPDATE",[address]);
+    if(existing) throw new BadRequestException(existing.role==='client'?"Cette adresse appartient à un compte client. Connectez-vous à votre compte.":"Cette adresse est réservée au personnel. Utilisez une adresse personnelle.");
+  }
   async request(input: string) {
     if (!this.required) throw new BadRequestException('Vérification e-mail non activée');
     if (process.env.SMTP_ENABLED !== 'true') throw new ServiceUnavailableException('Service e-mail indisponible');
     const address = normalizeEmail(input), code = newVerificationCode();
     await this.db.transaction(async manager => {
+      await this.assertGuestAddress(manager,address);
       await manager.query('INSERT IGNORE INTO guest_email_verifications (email) VALUES (?)',[address]);
       const [row] = await manager.query('SELECT *,TIMESTAMPDIFF(SECOND,sent_at,UTC_TIMESTAMP(3)) AS since_sent,TIMESTAMPDIFF(SECOND,window_started_at,UTC_TIMESTAMP(3)) AS since_window FROM guest_email_verifications WHERE email=? FOR UPDATE',[address]);
       if (row.sent_at && Number(row.since_sent)<60) throw new HttpException('Attendez 60 secondes avant un nouvel envoi.',HttpStatus.TOO_MANY_REQUESTS);
@@ -32,6 +37,7 @@ export class GuestVerificationService {
     if (!this.required) throw new BadRequestException('Vérification e-mail non activée');
     const address=normalizeEmail(input), proof=randomBytes(32).toString('hex');
     const valid=await this.db.transaction(async manager=>{
+      await this.assertGuestAddress(manager,address);
       const [row]=await manager.query('SELECT *, (code_expires_at>UTC_TIMESTAMP(3)) AS unexpired FROM guest_email_verifications WHERE email=? FOR UPDATE',[address]);
       if (!row?.code_hash || !Number(row.unexpired) || Number(row.failed_attempts)>=5) return false;
       if (!equalHash(row.code_hash,this.hash(address,code))) {
@@ -46,9 +52,10 @@ export class GuestVerificationService {
   }
   /** Consume in the booking transaction: a failed booking does not consume the grant. */
   async consume(manager:EntityManager,input:string,proof?:string) {
+    const address=normalizeEmail(input);
+    await this.assertGuestAddress(manager,address);
     if (!this.required) return;
     if (!proof || !/^[a-f0-9]{64}$/.test(proof)) throw new BadRequestException('Vérifiez votre adresse e-mail avant de réserver.');
-    const address=normalizeEmail(input);
     const [row]=await manager.query('SELECT proof_hash,(proof_expires_at>UTC_TIMESTAMP(3)) AS unexpired FROM guest_email_verifications WHERE email=? FOR UPDATE',[address]);
     if (!row?.proof_hash || !Number(row.unexpired) || !equalHash(row.proof_hash,this.proofHash(proof))) throw new BadRequestException('Vérification e-mail expirée ou déjà utilisée.');
     await manager.query('UPDATE guest_email_verifications SET proof_hash=NULL,proof_expires_at=NULL WHERE email=?',[address]);

@@ -89,3 +89,115 @@ Outil : **Microsoft Edge headless** piloté par CDP (`--remote-debugging-port=92
 - Tant que ce compte n'est pas disponible : **BLOCKED** ; ne pas lancer de suite destructive sur `smartcafe_db`.
 
 
+
+## Correctif réservation ciblé — 2026-12-08 (archive, environnement Linux)
+
+| Vérification | Statut | Preuve / limite |
+|---|---|---|
+| TypeScript backend build | PASS | `node node_modules/typescript/bin/tsc -p tsconfig.build.json --noEmit` |
+| TypeScript backend tests | PASS | `node node_modules/typescript/bin/tsc -p tsconfig.spec.json --noEmit` |
+| TypeScript frontend | PASS | `node node_modules/typescript/bin/tsc --noEmit` |
+| Vitest frontend | PASS | 4 fichiers, 13/13 tests ; exécution avec `NAPI_RS_FORCE_WASI=true` (dépendances Windows de l'archive). 7 tests de validation et 4 tests du véritable composant React avec API simulée : nom incomplet, erreur récupérable, conflit table, preuve, client. |
+| Backend direct Node | PASS | 8/8 contrôles sur le code TypeScript compilé, `node --test` : nom, rollback simulé, création/notification dans la transaction simulée, expiration/déduplication et publication post-commit simulées, clôture, suivi privé, expiration/consommation de preuve avec SQL simulé, Socket.IO local réel avec utilisateurs simulés. |
+| Jest backend habituel | BLOCKED | Dépendance native `unrs-resolver` Linux absente de l'archive Windows ; le runner ne résout pas `ts-jest`. Les contrôles directs Node ne constituent pas une exécution Jest. |
+| HTTP + MySQL Guest/Client/lifecycle | NOT TESTED | Suite `test/reservations-lifecycle.e2e-spec.ts` ajoutée et typecheckée, SMTP simulé, à exécuter avec MySQL dédié. |
+| Concurrence MySQL, archivage avec réclamation et paiement | NOT TESTED | `test/concurrency-and-roles.e2e-spec.ts` existant et `test/business.e2e-spec.ts` enrichi (clôture, réclamation, reçu, nouveau créneau). Aucun serveur MySQL ici. |
+| Migration 039 réelle | NOT TESTED | SQL additif fourni ; pas d'exécution sur la base locale ni AWS. |
+| SMTP Gmail, navigateur réel, Redis, AWS, multi-instances | NOT TESTED | Pas d'accès à ces environnements. La validation JSDOM et le test Socket.IO loopback ne prouvent pas le fonctionnement end-to-end. |
+| Builds de production complets | NOT TESTED | TypeScript exécuté, pas de bundle de production ni de déploiement. |
+
+Commandes sur le poste Windows (depuis le projet) :
+- `cd frontendcafe; bun run test`
+- `cd backend; node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand src/reservations/reservations.service.spec.ts --detectOpenHandles`
+- `cd backend; node scripts/test-isolated-mysql.mjs --runTestsByPath test/reservations-lifecycle.e2e-spec.ts test/business.e2e-spec.ts test/concurrency-and-roles.e2e-spec.ts test/http-socket.e2e-spec.ts` (depuis la racine backend ; la base temporaire est créée et protégée par le lanceur existant). Si mysqld est hors PATH, configurer MYSQLD selon l'installation. Ne pas exécuter les tests E2E sur `smartcafe_db`.
+
+## Correctif cumulatif — tests du 2026-12-08 (cette session)
+| Vérification | Résultat | Preuve / limites |
+|---|---|---|
+| TypeScript frontend `node node_modules/typescript/bin/tsc --noEmit --noUnusedLocals --noUnusedParameters` | PASS | Exécuté sans erreur |
+| Backend `node node_modules/typescript/bin/tsc -p tsconfig.build.json --incremental false` | PASS | Compilation réelle, sans démarrer MySQL |
+| Backend `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.spec.json` | PASS | Sources et tests E2E compilent |
+| Vitest | PASS 26/26 (5 fichiers) | Tests réservation précédents 13 + 13 tests paiement/RBAC. React/jsdom, API/routeur simulés : navigation selon rôle, header pro, RoleGuard, SessionLayout, restauration de session et retour aux pages publiques, saisie pourboire, décimales, solde, monnaie, double soumission, CASH/CARD_TPE |
+| `node --test scripts/test-payment-staff.mjs` (après compilation) | PASS 11/11 | DTO réels, bcrypt réel, guards RBAC réels via métadonnées, services/transactions avec dépôts simulés, contrôle code Guest/hash, montant et idempotence simulée, génération PDF réelle (signature/flux), Socket.IO réel en loopback avec utilisateurs simulés (pas de signal de paiement ni réservation au Barista). Pas de transaction MySQL réelle dans ces tests |
+| Build Vite production | BLOCKED | Dépendance native Linux `lightningcss.linux-x64-gnu.node` absente de l'archive Windows. À exécuter sur Windows avec `bun install --frozen-lockfile` puis `bun run build`. Aucun changement des dépendances pour contourner ce blocage |
+| E2E MySQL (réservation + TPE/CASH + RBAC) | NOT TESTED | Aucun mysqld disponible ici. Tests préparés dans `test/reservations-lifecycle.e2e-spec.ts` et `test/tpe-payments.e2e-spec.ts` : comptes distincts, accès interdits, client TPE, idempotence concurrente, reçu/points, Guest CASH, code incorrect, conservation des données. Exécuter uniquement sur instance temporaire isolée |
+| Navigation réelle Edge, cookies/login des six profils, CORS HTTP réel, SMTP Gmail réel | NOT TESTED | Nécessitent l'environnement local ; tests UI simulés ne prouvent pas la session de navigateur réelle |
+| Redis multi-instances, AWS RDS/Terraform, matériel TPE | NOT TESTED | Hors environnement de cette session |
+
+Commandes Windows depuis `backend` : `npm run build`, puis `node --test scripts/test-payment-staff.mjs`. Pour l'E2E, utiliser `node scripts/test-isolated-mysql.mjs reservations-lifecycle.e2e-spec.ts tpe-payments.e2e-spec.ts` (script démarre un nouveau MySQL temporaire ; requiert MySQL 8 et le schéma Terraform existant). Ne jamais modifier DB_DATABASE pour cibler la base métier ; le test TPE refuse un schéma différent de smartcafe_e2e. Depuis `frontendcafe` : `bun run test`, `bun run build`. Ne pas considérer les E2E comme validés avant exécution réelle. Les données SQL de l'utilisateur n'ont pas été importées ni modifiées.
+
+## Suivi réservation et noms Barista — résultats réels (08/12/2026)
+| Validation | Résultat |
+|---|---|
+| Reproduction avec reservation.tsx du correctif précédent, test `same-slot refresh` | FAIL attendu : bouton disabled malgré preuve et table valides |
+| Même test après correction | PASS |
+| Vitest complet, 7 fichiers | 31/31 PASS (jsdom, API simulée) |
+| TypeScript frontend strict et noUnusedLocals/noUnusedParameters | PASS |
+| Compilation backend TypeScript (tsconfig.build.json) | PASS |
+| node --test scripts/test-payment-staff.mjs | 12/12 PASS (transactions/dépôts simulés ; PDF réel et socket loopback réel) |
+| Projection kitchen SQL sur MySQL réel, rollback OTP sur conflit, réservations concurrentes | NOT TESTED : assertions ajoutées aux suites E2E existantes, mysqld absent |
+| Navigation de bout en bout avec NestJS + MySQL + SMTP réel | NOT TESTED |
+| Build frontend production | NOT TESTED pour cette intervention ; dépendance native Linux manquante lors du précédent correctif |
+| Redis multi-instance, AWS | NOT TESTED |
+
+Tests ajoutés : rafraîchissement lent et répété sans désactivation du bouton ; récupération d'une erreur de disponibilités avec preuve intacte ; réponse de preuve malformée ; affichage des noms sur les quatre étapes du Barista et disparition d'une commande servie (API simulée) ; alertes disponibles malgré une erreur des réclamations ; vérification de la projection minimale et du nombre de requêtes (SQL simulé). Les suites MySQL isolées vérifient désormais aussi le rollback de la preuve Guest en cas de conflit, les demandes concurrentes et la projection kitchen sur des lignes réelles. Elles doivent être exécutées avant validation finale.
+
+## 2026-12-08 — Validation ciblée e-mails / notifications / consommation
+- PASS: Vitest 32/32, 7 fichiers, React/API simulée, notamment confirmation Guest dynamique et non-régression des formulaires.
+- PASS: Node test direct 20/20 (test-payment-staff.mjs + test-reservation-live-consumption.mjs). SMTP simulé, chiffrement, retries, règles de consommation, autorisations, véritable Socket.IO local avec code privé correct/incorrect et isolation de deux réservations.
+- PASS: TypeScript frontend/backend et compilation backend.
+- NOT TESTED: envoi Gmail réel, navigateur réel avec NestJS/MySQL, migrations MySQL réelles et comportement SQL concurrent, Redis multi-instance, AWS, build Vite production de cette version. Environnement sans serveur MySQL; dépendances natives Windows dans l'archive.
+- Les tests directs utilisant des dépôts simulés ne valident pas les contraintes SQL. Les suites E2E fournies restent à lancer avec scripts/test-isolated-mysql.mjs (MySQL 8 temporaire, SMTP désactivé). SMTP ne garantit pas exactement une livraison en cas de réponse réseau ambiguë. Une cloche Guest présente le dernier état autorisé, pas un historique exhaustif serveur.
+
+## 2026-12-08 — Correctif UX/notifications
+| Vérification | Résultat |
+|---|---|
+| TypeScript frontend --noEmit --noUnusedLocals --noUnusedParameters | PASS |
+| Vitest, 8 fichiers, 37 tests | PASS 37/37 (jsdom, API/routing simulés) |
+| Backend TypeScript build et tsconfig.spec | PASS |
+| node --test scripts/test-payment-staff.mjs scripts/test-reservation-live-consumption.mjs scripts/test-notification-ux.mjs | PASS 25/25 (contrôles directs, mocks et Socket.IO local) |
+| Production Vite | BLOCKED: module natif lightningcss Linux manquant |
+| Navigateur avec vrai backend/MySQL, Gmail, Redis multi-instances, AWS | NOT TESTED |
+
+Les nouveaux tests vérifient notamment le clic et le marquage lu, le ciblage, le contexte Guest pendant la navigation, les réclamations autorisées, les reçus d'une commande Guest et le refus d'un reçu d'une autre commande. Aucune base réelle modifiée. Les résultats précédents ne constituent pas une preuve d'intégration complète.
+
+## V29 — Sécurité et facturation : résultats de cette intervention
+- PASS: TypeScript frontend (`node node_modules/typescript/bin/tsc --noEmit`) et compilation backend (`node node_modules/typescript/bin/tsc -p tsconfig.build.json`).
+- PASS: 39/39 Vitest sur 8 fichiers (API/DOM simulés); restauration et sortie du suivi Guest, états terminal, saisie de pourboire et précédents tests réservation, RBAC et navigation.
+- PASS: 35/35 Node test: `node --test scripts/test-payment-staff.mjs scripts/test-reservation-live-consumption.mjs scripts/test-notification-ux.mjs scripts/test-order-security.mjs` après build. Couverture ciblée: quantités, produits répétés, HMAC replay, e-mail personnel, sessions chiffrées, révocation, rate limit local, code table incorrect, limites d'occupation, replay et PDF multi-pages. Dépôts simulés, avec tests Socket.IO loopback réels déjà inclus.
+- PASS: génération par le service PDFKit d'un reçu A4 exemple, rendu visuel inspecté.
+- BLOCKED: build Vite (`node node_modules/vite/bin/vite.js build`) : module natif lightningcss.linux-x64-gnu.node manquant dans l'archive de dépendances Windows.
+- NOT TESTED: MySQL 8 réel, migrations 042, concurrence réelle, Redis distribué, SMTP Gmail, navigateur complet, script PowerShell Windows et AWS. Les suites E2E ont été adaptées au code de table et la suite TPE comporte des assertions anti-spam/replay; elles doivent être exécutées dans le serveur jetable `smartcafe_e2e`, jamais dans smartcafe_db. `node scripts/test-isolated-mysql.mjs tpe-payments.e2e-spec.ts` depuis backend. Aucun test sur la base réelle. Aucun résultat d'intégration inventé.
+
+## V29 — Demandes exceptionnelles 043
+- PASS: 41/41 tests Vitest (API simulée), 44/44 contrôles Node backend dont 9 nouveaux; compilation TypeScript frontend/backend et configuration spec backend. Les contrôles portent sur seuils, agrégation du solde, plafonds absolus, absence de stock/vente avant décision, idempotence, refus, expiration, stock modifié, quotas et accès. Socket.IO loopback existant: isolation réservations Guest; nouvelles notifications de validation testées par simulation.
+- Suite `backend/test/order-approvals.e2e-spec.ts` ajoutée et compilée, mais NOT TESTED sur MySQL réel : serveur absent. `node scripts/test-isolated-mysql.mjs order-approvals.e2e-spec.ts` sur poste disposant de MySQL; uniquement base temporaire. Redis distribué, navigateur réel et AWS NOT TESTED.
+- Build production Vite BLOCKED : module natif Linux lightningcss absent de l'archive Windows. Ne pas confondre typecheck et build. Installateur Windows non exécuté ici (PowerShell absent); compatibilité vérifiée par hashes et application du patch sur copie.
+
+## V30 ciblée 044 — résultats exécutés
+- Backend : compilation `node node_modules/typescript/bin/tsc -p tsconfig.build.json` réussie. `node --test scripts/test-{payment-staff,reservation-live-consumption,notification-ux,order-security,order-approvals}.mjs` : 50/50, dépôts SQL simulés et Socket.IO loopback réel. Tests de seuil, demande sans stock, délivrance, code incorrect et expiré, propriétaire, préflight, quota réclamations et cookie HttpOnly.
+- Frontend : `node node_modules/typescript/bin/tsc --noEmit` réussi, `node node_modules/vitest/vitest.mjs run` : 42/42 (9 suites), y compris champ de code et statut autorisé. API simulées, pas navigateur complet.
+- Build Vite tenté : bloqué sur `lightningcss.linux-x64-gnu.node` (archive Windows).
+- Suite `backend/test/order-approvals.e2e-spec.ts` adaptée au flux à deux validations, non exécutée faute de mysqld. Commande Windows backend : `node scripts/test-isolated-mysql.mjs order-approvals.e2e-spec.ts`; définir MYSQLD si nécessaire. Les migrations, concurrence réelle, Redis multi-instance, navigateur, Gmail et AWS ne sont pas certifiés. Pas de capture réelle. Les tests n'ont touché aucune base réelle.
+
+## V30 — OTP table (045)
+Exécutés dans la copie Linux : compilation backend TypeScript, vérification frontend TypeScript, 57/57 contrôles backend (`test-payment-staff`, `test-reservation-live-consumption`, `test-notification-ux`, `test-order-security`, `test-order-approvals`, `test-table-email-access`) et 42/42 tests frontend Vitest. Les sept nouveaux tests backend utilisent un dépôt et un service OTP simulés : normalisation, invitation, refus staff/client, code invalide, preuve consommée, activation du Client authentifié, contrôle des rôles et rejet du token fourni dans le corps de la commande. Les anciens tests de parcours MySQL et Edge ont été adaptés aux cookies ; ils n'ont pas été exécutés (mysqld absent, pas de navigateur/SMTP réel). Aucun déploiement. Les précédents tests frontend n'incluent pas un parcours OTP complet au navigateur. Vérifier sur PC : adresse Guest autorisée, réception Gmail, code invalide puis valide, commande normale 3,50 DT, réessai après rafraîchissement, adresse staff refusée, adresse client redirigée vers connexion, client activé sans OTP, départ puis rejet du cookie précédent, commande exceptionnelle avec code du serveur. Ne pas considérer les tests simulés comme des tests réels MySQL/Gmail.
+
+## V30 — 046 demandes de présence
+- Exécuté : TypeScript backend complet (tests compris), émission JavaScript backend, TypeScript frontend, 64 contrôles node:test ciblés (dont 7 nouveaux scénarios présence), 46 tests Vitest/10 fichiers (dont 4 nouveaux contrôles interface). Tous réussis. Les dépôts/transactions SQL et UI sont simulés dans ces tests ; les suites HTTP/MySQL ont été adaptées, non exécutées. Pas de mysqld, SMTP réel, Redis distribué, navigateur complet, AWS ou PowerShell Windows disponible. Build Vite production non revalidé (ancien blocage natif lightningcss). Aucune certification E2E.
+- Cas à vérifier sur PC : nettoyage Workbench validé, deux connexions distinctes, 12 tables libres visibles via API, demande Guest et notification sur les deux dashboards, décision unique, OTP réel, activation Client connecté, refus/expiration, départ et code exceptionnel. Test isolé : node scripts/test-isolated-mysql.mjs business.e2e-spec.ts order-approvals.e2e-spec.ts tpe-payments.e2e-spec.ts full-journeys.e2e-spec.ts (mysqld local requis).
+
+## V30 — Migration 047, résultats réellement exécutés
+- Compilation backend : `node node_modules/typescript/bin/tsc -p tsconfig.build.json --pretty false` : PASS.
+- Frontend : `node node_modules/typescript/bin/tsc --noEmit --pretty false` : PASS.
+- Backend : `node --test scripts/test-payment-staff.mjs scripts/test-reservation-live-consumption.mjs scripts/test-notification-ux.mjs scripts/test-order-security.mjs scripts/test-order-approvals.mjs scripts/test-table-email-access.mjs scripts/test-table-presence.mjs scripts/test-staff-history.mjs` : 70/70 (dont 6 nouveaux contrôles SQL paramétré/permissions simulés, monnaie, e-mail chiffré et Guest). Le test des reçus attend maintenant les nouvelles informations publiques, et le test des notifications utilise les nouvelles méthodes individuelles. Pas de MySQL réel dans l'environnement.
+- Frontend : `node node_modules/vitest/vitest.mjs run` : 47/47, 10 fichiers (DOM et API simulée, nouveau test de suppression individuelle et groupée).
+- Build Vite : BLOCKED, dépendance native Linux lightningcss manquante dans l'archive Windows. Ne pas présenter comme un build de production validé.
+- MySQL, Gmail réel, Redis distribué, tests navigateur E2E, AWS/RDS et PowerShell Windows non exécutés. Les tests SQL inspectent les requêtes et paramètres via mocks, ils ne démontrent pas le comportement des transactions sur un moteur réel. Migration 047 additive non exécutée sur un serveur MySQL.
+
+### Validation locale après sauvegarde et migration 047
+1. Deux Serveurs : créer un événement commun; lecture puis suppression par A; B doit garder l'événement et son propre compteur. Réessayer après reconnexion. Supprimer toutes les lues puis toutes, vérifier la commande/demande toujours visible au dashboard. Tester un identifiant d'un autre compte.
+2. Guest : suivre une commande avec nom/code privé, supprimer une note de statut/reçu, quitter puis retrouver la commande; cette même note ne doit pas revenir. Une nouvelle note doit apparaître. Les anciennes transitions non générées par le suivi ne sont pas reconstituées.
+3. Commander 40 DT; Serveur A reçoit 15 + 2 de pourboire, Serveur B 25 + 3. Vérifier 40 de consommation, 5 de pourboire, 45 au total. Tester paiement carte, billet de 50 pour 28, monnaie de 22, et remboursement. Vérifier le nom dans le reçu et l'isolation du rapport Serveur. Un remboursement par un autre employé reste attribué à l'exécutant.
+4. Relever commandes/paiements et sommes avant/après archivage. Barista ne peut archiver une préparation; Serveur ne peut archiver une commande impayée ou avec demande en attente. Archiver une terminée, vérifier Gérant et autre employé; restaurer. Vérifier stocks, occupation, fidélité, reçus inchangés.
+5. Guest et Client vérifié : créer commande normale, puis exceptionnelle; aucun e-mail de confirmation avant code final. Vérifier `email_outbox` par `order_id` sans afficher le contenu chiffré. En cas de panne SMTP, vérifier que la commande est enregistrée, les tentatives et leur reprise. Fermer le navigateur, reprendre nom/code depuis Gmail et retrouver une commande terminée, archivée et table réoccupée, sans autorisation de commander sur l'ancienne occupation.

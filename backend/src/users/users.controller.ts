@@ -12,7 +12,7 @@ import {
 import { JwtCookieGuard } from '../auth/jwt-cookie.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
-import { CreateUserDto } from './dto/create-user.dto.js';
+import { CreateTeamUserDto } from './dto/create-team-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
 
@@ -34,8 +34,8 @@ export class UsersController {
 
   /** POST /api/users — crée un compte serveur (gérant uniquement) */
   @Post()
-  create(@Body() dto: CreateUserDto) {
-    return this.usersService.createServeur(dto);
+  create(@Body() dto: CreateTeamUserDto) {
+    return this.usersService.createServeur(dto, dto.role ?? 'serveur');
   }
 
   @Patch(':id')

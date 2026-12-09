@@ -12,12 +12,12 @@ import {
 import { formatPrice, useStore } from "@/lib/store";
 import { categoryLabels, type Product } from "@/data/mock";
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, locked=false }: { product: Product; locked?:boolean }) {
   const { addToCart, cart } = useStore();
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   function addProduct() {
-    if (!product.available) return;
+    if (!product.available || locked) return;
     const alreadyInCart = cart.find(line => line.productId === product.id)?.qty ?? 0;
     if (product.stockQuantity !== null && product.stockQuantity !== undefined && alreadyInCart >= product.stockQuantity) {
       toast.error('Stock disponible insuffisant pour ce produit');
@@ -54,7 +54,7 @@ export function ProductCard({ product }: { product: Product }) {
           <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>
           <div className="mt-4 flex items-center justify-between gap-2">
             <span className="font-semibold">{formatPrice(product.price)}</span>
-            <Button size="sm" disabled={!product.available} onClick={addProduct}>
+            <Button size="sm" disabled={!product.available||locked} onClick={addProduct}>
               <Plus className="h-4 w-4" /> {product.available ? "Ajouter" : "Indisponible"}
             </Button>
           </div>
@@ -85,7 +85,7 @@ export function ProductCard({ product }: { product: Product }) {
                 <span className="text-2xl font-bold text-[#2b1b15]">{formatPrice(product.price)}</span>
                 <span className={`text-xs font-medium ${product.available ? "text-emerald-700" : "text-rose-700"}`}>{product.available ? "Disponible" : "Indisponible"}</span>
               </div>
-              <Button className="w-full rounded-xl" disabled={!product.available} onClick={addProduct}>
+              <Button className="w-full rounded-xl" disabled={!product.available||locked} onClick={addProduct}>
                 <ShoppingBag className="mr-2 h-4 w-4" /> {product.available ? "Ajouter au panier" : "Produit indisponible"}
               </Button>
             </div>

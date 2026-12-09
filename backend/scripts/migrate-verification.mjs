@@ -31,5 +31,7 @@ try {
   }
   const [tips] = await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='payment_records' AND column_name='tip'");
   if (!tips.length) await db.query(await readFile(new URL('../migrations/20261208_033_payment_tip.sql',import.meta.url),'utf8'));
+  await db.query(await readFile(new URL('../migrations/20261208_039_reservation_expiry_index.sql',import.meta.url),'utf8'));
+  for(const file of ['20261208_040_reservation_mail_events.sql','20261208_041_consumption_session.sql','20261208_042_order_protection.sql','20261208_043_order_approvals.sql','20261208_044_exception_codes.sql','20261208_045_table_email_access.sql','20261208_046_table_access_requests.sql','20261209_047_staff_history.sql']) await db.query(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
   console.log('Migration vérification e-mail appliquée. Aucun compte déclaré vérifié automatiquement.');
 } finally { await db.end(); }

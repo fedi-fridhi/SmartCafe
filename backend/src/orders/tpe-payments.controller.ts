@@ -1,20 +1,22 @@
-import { Body, ConflictException, Controller, Get, NotFoundException, Param, ParseIntPipe, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, ConflictException, ForbiddenException, Controller, Get, NotFoundException, Param, ParseIntPipe, Post, Req, UseGuards, Optional } from '@nestjs/common';
 import { IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import type { Request } from 'express';
+import { OptionalJwtCookieGuard } from '../auth/optional-jwt-cookie.guard.js';
+import { GuestTrackDto } from './dto/guest-track.dto.js';
+import { checkGuestAttempts } from '../shared/guest-rate-limit.js';
+import { paymentTipCents } from './payment-money.js';
 import { JwtCookieGuard } from '../auth/jwt-cookie.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
+import { SocketService } from '../live/socket.service.js';
 import { NotificationEntity } from '../notifications/notification.entity.js';
 import { OrderEntity } from './order.entity.js';
 import { OrdersService } from './orders.service.js';
 import { TpePaymentEntity, type TpePaymentMethod } from './tpe-payment.entity.js';
 
-class RequestTpePaymentDto {
-  @IsInt() @Min(1)
-  orderId: number;
-
+class PaymentChoiceDto {
   @IsIn(['CASH', 'CARD_TPE'])
   method: TpePaymentMethod;
 
@@ -22,7 +24,16 @@ class RequestTpePaymentDto {
   tip?: number;
 }
 
+class RequestTpePaymentDto extends PaymentChoiceDto {
+  @IsInt() @Min(1) orderId: number;
+}
+class GuestPaymentDto extends GuestTrackDto {
+  @IsIn(['CASH','CARD_TPE']) method: TpePaymentMethod;
+  @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(999999) tip?:number;
+}
+
 class ConfirmTpePaymentDto {
+  @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(999999.99) cashReceived?:number;
   @IsOptional() @IsString() @Length(1, 80)
   tpeReference?: string;
 }
@@ -35,38 +46,41 @@ class FailTpePaymentDto {
 type AuthRequest = Request & { user: { id: number; role: string } };
 
 @Controller('payments')
-@UseGuards(JwtCookieGuard, RolesGuard)
 export class TpePaymentsController {
   constructor(
     private readonly db: DataSource,
     private readonly orders: OrdersService,
+    @Optional() private readonly sockets?: SocketService,
   ) {}
 
   @Post('request')
+  @UseGuards(JwtCookieGuard, RolesGuard)
   @Roles('client', 'serveur', 'gerant')
   requestPayment(@Body() dto: RequestTpePaymentDto, @Req() req: AuthRequest) {
-    const tip = Math.round((dto.tip ?? 0) * 100) / 100;
+    return this.createRequest(dto.orderId, dto, req.user);
+  }
+
+  @Post('guest/request')
+  @UseGuards(OptionalJwtCookieGuard)
+  async requestGuest(@Body() dto: GuestPaymentDto, @Req() req: Request & {user?: AuthRequest['user']}) {
+    if (req.user) throw new ForbiddenException('Utilisez votre espace connecté');
+    checkGuestAttempts('guest-payment',req.ip ?? req.socket.remoteAddress ?? 'unknown', 20);
+    const order = await this.orders.verifyGuestOrder(dto.guestName, dto.trackingToken);
+    const request = await this.createRequest(order.id, dto, null);
+    if(!request.replayed)this.sockets?.notifyRooms([`guest:order:${order.id}`],'payment.requested');
+    return {reference:request.reference,method:request.method,status:request.status,totalAmount:request.totalAmount,replayed:request.replayed};
+  }
+
+  private createRequest(orderId:number, dto: PaymentChoiceDto, user: AuthRequest['user'] | null) {
+    const tip = paymentTipCents(dto.tip ?? 0) / 100;
     return this.db.transaction(async (manager) => {
       const order = await manager.findOne(OrderEntity, {
-        where: req.user.role === 'client' ? { id: dto.orderId, clientId: req.user.id } : { id: dto.orderId },
+        where: user === null ? {id:orderId,clientId:IsNull()} : user.role === 'client' ? {id:orderId,clientId:user.id} : {id:orderId},
         lock: { mode: 'pessimistic_write' },
       });
       if (!order) throw new NotFoundException('Commande introuvable');
       if (order.status !== 'servie' || !['non_paye', 'partiel'].includes(order.paymentStatus)) {
         throw new ConflictException('La commande doit être servie et présenter un solde à régler');
-      }
-
-      const existingPending = await manager.findOne(TpePaymentEntity, {
-        where: { orderId: order.id, status: 'PENDING' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (existingPending) {
-        if (existingPending.method === dto.method && Number(existingPending.tipAmount) === tip) {
-          return { ...existingPending, clientId: order.clientId, replayed: true };
-        }
-        existingPending.status = 'CANCELLED';
-        existingPending.confirmedAt = new Date();
-        await manager.save(TpePaymentEntity, existingPending);
       }
 
       const [{ paid }] = await manager.query(
@@ -77,14 +91,27 @@ export class TpePaymentsController {
       if (remainingCents <= 0) throw new ConflictException('Commande déjà réglée');
 
       const initialAmount = remainingCents / 100;
-      const totalAmount = Math.round((initialAmount + tip) * 100) / 100;
+      const totalAmount = (remainingCents + paymentTipCents(tip, remainingCents)) / 100;
+      const existingPending = await manager.findOne(TpePaymentEntity, {
+        where: { orderId: order.id, status: 'PENDING' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (existingPending) {
+        if (existingPending.method === dto.method && Number(existingPending.tipAmount) === tip && Number(existingPending.initialAmount) === initialAmount) {
+          return { ...existingPending, clientId: order.clientId, replayed: true };
+        }
+        existingPending.status = 'CANCELLED';
+        existingPending.confirmedAt = new Date();
+        await manager.save(TpePaymentEntity, existingPending);
+      }
+
       const reference = 'PAY-' + randomUUID().replaceAll('-', '').toUpperCase();
 
       const entity = manager.create(TpePaymentEntity, {
         reference,
         orderId: order.id,
         tableId: order.tableId,
-        requestedByUserId: req.user.id,
+        requestedByUserId: user?.id ?? null,
         confirmedByUserId: null,
         method: dto.method,
         initialAmount,
@@ -96,11 +123,13 @@ export class TpePaymentsController {
         confirmedAt: null,
       });
       const saved = await manager.save(TpePaymentEntity, entity);
-      return { ...saved, clientId: order.clientId };
+      await manager.insert(NotificationEntity,{eventKey:`server.payment.request.${saved.id}`,kind:"payment_requested",title:"Demande de paiement",message:`Commande ${order.reference} : ${dto.method}.`,resourceId:order.id,recipientRole:"serveur",recipientUserId:null,readAt:null});
+      return { ...saved, clientId: order.clientId, replayed: false };
     });
   }
 
   @Get('pending')
+  @UseGuards(JwtCookieGuard, RolesGuard)
   @Roles('serveur', 'gerant')
   listPending() {
     return this.db.query(
@@ -117,6 +146,7 @@ export class TpePaymentsController {
   }
 
   @Get('order/:orderId')
+  @UseGuards(JwtCookieGuard, RolesGuard)
   @Roles('client', 'serveur', 'gerant')
   async listForOrder(@Param('orderId', ParseIntPipe) orderId: number, @Req() req: AuthRequest) {
     const order = await this.db.getRepository(OrderEntity).findOneBy({ id: orderId });
@@ -131,6 +161,7 @@ export class TpePaymentsController {
   }
 
   @Post(':id/confirm')
+  @UseGuards(JwtCookieGuard, RolesGuard)
   @Roles('serveur', 'gerant')
   async confirmPayment(
     @Param('id', ParseIntPipe) id: number,
@@ -173,6 +204,7 @@ export class TpePaymentsController {
         Number(paymentReq.tipAmount),
         manager,
         tpeRef,
+        dto.cashReceived,
       );
 
       paymentReq.status = 'COMPLETED';
@@ -180,6 +212,7 @@ export class TpePaymentsController {
       paymentReq.confirmedAt = new Date();
       paymentReq.tpeReference = tpeRef;
       await manager.save(TpePaymentEntity, paymentReq);
+      await manager.insert(NotificationEntity,{eventKey:`server.payment.confirm.${paymentReq.id}`,kind:"payment_completed",title:"Paiement confirmé",message:`Commande ${order.reference} réglée.`,resourceId:order.id,recipientRole:"serveur",recipientUserId:null,readAt:null});
 
       return {
         ...recorded,
@@ -193,6 +226,7 @@ export class TpePaymentsController {
   }
 
   @Post(':id/fail')
+  @UseGuards(JwtCookieGuard, RolesGuard)
   @Roles('serveur', 'gerant')
   failPayment(
     @Param('id', ParseIntPipe) id: number,

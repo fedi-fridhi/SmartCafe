@@ -13,6 +13,6 @@ import { ReservationsService } from './reservations.service.js';
   imports: [TypeOrmModule.forFeature([ReservationEntity, TableEntity, UserEntity]), AuthModule, EmailModule],
   controllers: [ReservationsController],
   providers: [ReservationsService, GuestVerificationService],
-  exports: [ReservationsService],
+  exports: [ReservationsService, GuestVerificationService],
 })
 export class ReservationsModule {}

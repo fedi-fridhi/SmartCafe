@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { normalizeEmail, isDuplicateKey } from '../shared/security-utils.js';
 import { UserEntity } from './user.entity.js';
@@ -50,10 +50,10 @@ export class UsersService {
     return this.repo.findOneBy({ id });
   }
 
-  /** Liste uniquement les serveurs (pas les gérants). */
+  /** Liste les serveurs et baristas (pas les gérants). */
   async findAllServeurs(): Promise<UserProfile[]> {
     const users = await this.repo.find({
-      where: { role: 'serveur' },
+      where: { role: In(['serveur','barista']) },
       order: { createdAt: 'ASC' },
     });
     return users.map(toProfile);
@@ -80,7 +80,7 @@ export class UsersService {
   async removeServeur(id: number): Promise<{ ok: true }> {
     const user = await this.repo.findOneBy({ id });
     if (!user) throw new NotFoundException(`Compte ${id} introuvable`);
-    if (user.role !== 'serveur') throw new ForbiddenException('Seuls les comptes serveur peuvent être supprimés');
+    if (!['serveur','barista'].includes(user.role)) throw new ForbiddenException('Seuls les comptes du personnel opérationnel peuvent être supprimés');
     const related = await this.repo.query('SELECT id FROM orders WHERE server_id = ? LIMIT 1', [id]);
     if (related.length) throw new ConflictException('Ce serveur est lié à des commandes : suppression interdite pour préserver leur historique.');
     await this.repo.delete({ id });
@@ -91,8 +91,8 @@ export class UsersService {
   async deactivate(id: number): Promise<{ ok: true }> {
     const user = await this.repo.findOneBy({ id });
     if (!user) throw new NotFoundException(`Utilisateur ${id} introuvable`);
-    if (user.role !== 'serveur') {
-      throw new ForbiddenException('Impossible de désactiver un gérant');
+    if (!['serveur','barista'].includes(user.role)) {
+      throw new ForbiddenException('Action réservée aux comptes serveur et barista');
     }
 
     await this.repo.update(id, { active: false });
@@ -102,7 +102,7 @@ export class UsersService {
   async updateServeur(id: number, dto: UpdateUserDto): Promise<UserProfile> {
     const user = await this.repo.findOneBy({ id });
     if (!user) throw new NotFoundException(`Utilisateur ${id} introuvable`);
-    if (user.role !== 'serveur') throw new ForbiddenException('Impossible de modifier un gérant');
+    if (!['serveur','barista'].includes(user.role)) throw new ForbiddenException('Action réservée aux comptes serveur et barista');
     const email = dto.email === undefined ? undefined : normalizeEmail(dto.email);
     if (email && email !== user.email) {
       const duplicate = await this.repo.findOneBy({ email });
@@ -139,8 +139,8 @@ export class UsersService {
   async reactivate(id: number): Promise<{ ok: true }> {
     const user = await this.repo.findOneBy({ id });
     if (!user) throw new NotFoundException(`Utilisateur ${id} introuvable`);
-    if (user.role !== 'serveur') {
-      throw new ForbiddenException('Impossible de modifier un gérant');
+    if (!['serveur','barista'].includes(user.role)) {
+      throw new ForbiddenException('Action réservée aux comptes serveur et barista');
     }
     await this.repo.update(id, { active: true });
     return { ok: true };

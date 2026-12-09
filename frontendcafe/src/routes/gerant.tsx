@@ -1,3 +1,7 @@
+import { StaffFinance } from "@/components/shared/StaffFinance";
+import { TablePresenceRequests } from "@/components/shared/TablePresenceRequests";
+import { resourceAttributes,useNotificationFocus } from "@/lib/notification-navigation";
+import { ManagerOrders } from "@/components/shared/ManagerOrders";
 import { AdminUsers } from '@/components/shared/AdminUsers';
 import { TablePerformance } from '@/components/shared/TablePerformance';
 import { CustomerMessages } from '@/components/shared/CustomerMessages';
@@ -46,21 +50,22 @@ function ManagerSpace() {
   const [imageUploading, setImageUploading] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [productImagesUploading, setProductImagesUploading] = useState<Record<string, boolean>>({});
-  const [activeTab, setActiveTab] = useState('produits');
+  const [activeTab, setActiveTab] = useState('overview');
   const [tabRestored, setTabRestored] = useState(false);
   useEffect(() => {
     const stored = window.sessionStorage.getItem('smartcafe.gerant.tab');
-    if (stored && ['produits','tables','serveurs','reservations','fidelite'].includes(stored)) setActiveTab(stored);
+    if (stored && ['overview','produits','tables','serveurs','reservations','fidelite','reclamations','commandes','paiements','statistiques'].includes(stored)) setActiveTab(stored);
     setTabRestored(true);
   }, []);
   useEffect(() => { if (tabRestored) window.sessionStorage.setItem('smartcafe.gerant.tab', activeTab); }, [activeTab, tabRestored]);
-  const [revenueDate, setRevenueDate] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [revenueDate, setRevenueDate] = useState(() => new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Tunis'}));
   const [revenueShift, setRevenueShift] = useState<'jour' | 'matin' | 'nuit'>('jour');
   const [revenue, setRevenue] = useState<Awaited<ReturnType<typeof api.getRevenue>> | null>(null);
   const [revenueBusy, setRevenueBusy] = useState(false);
   const [revenueError, setRevenueError] = useState<string | null>(null);
-  const [calendarDay, setCalendarDay] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [calendarDay, setCalendarDay] = useState(() => new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Tunis'}));
   const [calendarView, setCalendarView] = useState(false);
+  const target=useNotificationFocus("/gerant",tab=>{setActiveTab(tab);if(tab==="reservations")setCalendarView(false);});
   const [rewards, setRewards] = useState<Array<{ id: number; name: string; description: string; pointsCost: number; active: boolean }>>([]);
   const [pointsPerDt, setPointsPerDt] = useState('1');
   const [bonusEmail, setBonusEmail] = useState('');
@@ -73,6 +78,7 @@ function ManagerSpace() {
   const [srv, setSrv] = useState("");
   const [serverEmail, setServerEmail] = useState("");
   const [serverPassword, setServerPassword] = useState("");
+  const [staffRole, setStaffRole] = useState<ServerAccount["role"]>("serveur");
   const [serverAccounts, setServerAccounts] = useState<ServerAccount[]>([]);
   const [serverError, setServerError] = useState<string | null>(null);
   const [serverDrafts, setServerDrafts] = useState<Record<number, { name: string; email: string; password: string }>>({});
@@ -82,7 +88,7 @@ function ManagerSpace() {
   const [reservationDrafts, setReservationDrafts] = useState<Record<string, { date: string; time: string; people: number; tableId: string }>>({});
 
   useEffect(() => {
-    api.getServerAccounts().then(setServerAccounts).catch(() => setServerError("Impossible de charger les comptes Serveur."));
+    api.getServerAccounts().then(setServerAccounts).catch(() => setServerError("Impossible de charger les comptes du personnel."));
     api.managedProducts().then(list => setCosts(Object.fromEntries(list.map(p => [p.id, p.costPrice ?? ''])))).catch(() => {});
   }, []);
   useEffect(() => {
@@ -114,10 +120,11 @@ function ManagerSpace() {
     }
   }
   useEffect(() => { void reloadLoyalty(); }, []);
-  useLiveUpdates(() => {
-    void s.reloadReservations();
-    void reloadLoyalty();
-    void api.getRevenue(revenueDate, revenueShift).then(setRevenue).catch(() => {});
+  useLiveUpdates(async () => {
+    await Promise.all([
+      s.reloadReservations(), reloadLoyalty(),
+      api.getRevenue(revenueDate, revenueShift).then(setRevenue).catch(() => {}),
+    ]);
   });
   // requestKey identifie l'opération pour empêcher un double crédit lors d'un nouvel envoi.
   // Fallback pour les navigateurs locaux sans crypto.randomUUID (p. ex. HTTP sur IP LAN).
@@ -184,9 +191,9 @@ function ManagerSpace() {
     event.preventDefault();
     setServerError(null);
     try {
-      const account = await api.createServerAccount({ name: srv, email: serverEmail, password: serverPassword });
+      const account = await api.createServerAccount({ name: srv, email: serverEmail, password: serverPassword, role: staffRole });
       setServerAccounts((accounts) => [...accounts, account]);
-      toast.success('Compte serveur créé');
+      toast.success('Compte du personnel créé');
       setSrv("");
       setServerEmail("");
       setServerPassword("");
@@ -205,7 +212,7 @@ function ManagerSpace() {
           ...(draft.password ? { password: draft.password } : {}),
         });
         setServerAccounts((accounts) => accounts.map((item) => item.id === account.id ? updated : item));
-        toast.success('Compte serveur enregistré');
+        toast.success('Compte du personnel enregistré');
         setServerDrafts((drafts) => ({ ...drafts, [account.id]: { ...draft, password: "" } }));
       } catch {
         toast.error("Modification du compte impossible.");
@@ -303,7 +310,7 @@ function ManagerSpace() {
     try {
       await (action === "confirm" ? api.confirmReservation(Number(id)) : api.refuseReservation(Number(id)));
       if (action === "refuse") s.setReservations(all => all.filter(r => r.id !== id));
-      s.reloadReservations();
+      await s.reloadReservations();
       toast.success(action === "confirm" ? "Réservation confirmée" : "Réservation refusée et retirée des réservations actives");
     } catch {
       toast.error("Cette réservation ne peut plus être traitée.");
@@ -331,21 +338,27 @@ function ManagerSpace() {
     try {
       if (action === "cancel") await api.cancelReservation(Number(id));
       else await api.completeReservation(Number(id));
-      s.reloadReservations();
+      s.setReservations(all => all.filter(r => r.id !== id));
+      await s.reloadReservations();
       toast.success(action === "cancel" ? "Réservation annulée" : "Réservation terminée");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Action impossible"); }
   }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <div className="mb-8 rounded-[2rem] border border-primary/10 bg-gradient-to-br from-[#fff9ed] via-card to-[#e7efe6] p-7 shadow-soft dark:from-[#29231f] dark:to-[#28362e]">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-3"><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold tracking-wide text-primary">SMARTCAFÉ · ADMINISTRATION</span><span className="text-xs text-muted-foreground">Recettes, produits, tables et fidélité</span></div>
-        <PageTitle title="Votre café, en toute simplicité." subtitle="Pilotez votre équipe, les produits, les tables et les encaissements dans un espace clair." />
-      </div>
-      <CustomerMessages manager />
-      <TablePerformance />
-      <section className="mb-7 overflow-hidden rounded-[2rem] border border-[#dbc8b3] bg-card shadow-soft" aria-label="Recette journalière du café">
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#39251a] to-[#704a31] p-6 text-white">
+      <PageTitle title="Gestion du café" />
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-2 rounded-xl border bg-card p-2 sm:grid-cols-3 xl:grid-cols-5">
+          <TabsTrigger value="overview">Vue d’ensemble</TabsTrigger><TabsTrigger value="commandes">Commandes</TabsTrigger><TabsTrigger value="paiements">Paiements</TabsTrigger><TabsTrigger value="encaissements">Encaissements par employé</TabsTrigger><TabsTrigger value="reclamations">Réclamations</TabsTrigger><TabsTrigger value="statistiques">Statistiques</TabsTrigger>
+          <TabsTrigger value="produits" className="gap-2 py-3"><Coffee className="h-4 w-4" /> Produits</TabsTrigger>
+          <TabsTrigger value="tables" className="gap-2 py-3"><Armchair className="h-4 w-4" /> Tables</TabsTrigger>
+          <TabsTrigger value="serveurs" className="gap-2 py-3"><Users className="h-4 w-4" /> Équipe</TabsTrigger>
+          <TabsTrigger value="reservations" className="gap-2 py-3"><CalendarDays className="h-4 w-4" /> Réservations</TabsTrigger>
+          <TabsTrigger value="fidelite" className="gap-2 py-3"><Gift className="h-4 w-4" /> Fidélité</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="mt-5 grid gap-3 sm:grid-cols-3">{[{tab:"reservations",label:"Réservations en attente",count:s.reservations.filter(r=>r.status==="en_attente").length},{tab:"tables",label:"Tables",count:s.tables.length},{tab:"produits",label:"Produits",count:s.products.length}].map(x=><button key={x.tab} type="button" onClick={()=>setActiveTab(x.tab)} className="rounded-xl border bg-card p-5 text-left"><span className="block text-sm">{x.label}</span><strong className="text-2xl">{x.count}</strong></button>)}</TabsContent>
+        <TabsContent value="commandes" className="mt-5"><ManagerOrders/></TabsContent><TabsContent value="encaissements" className="mt-5"><StaffFinance manager/></TabsContent><TabsContent value="paiements" className="mt-5"><ManagerOrders payments/></TabsContent><TabsContent value="reclamations" className="mt-5"><CustomerMessages manager/></TabsContent><TabsContent value="statistiques" className="mt-5"><TablePerformance/><section className="mb-7 overflow-hidden rounded-[2rem] border border-[#dbc8b3] bg-card shadow-soft" aria-label="Recette journalière du café">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#493022] p-6 text-white">
           <div><p className="text-xs uppercase tracking-widest text-[#e8c7a6]">Caisse · SmartCafé</p><h2 className="mt-1 font-serif text-3xl">Recette par jour et shift</h2><p className="mt-1 text-sm text-[#ecd4be]">Encaissements réellement enregistrés, moins les remboursements.</p></div>
           <Coffee className="h-10 w-10 text-[#e4b386]" aria-hidden="true" />
         </div>
@@ -369,15 +382,7 @@ function ManagerSpace() {
           <p className="text-xs text-muted-foreground sm:col-span-2">Le shift de nuit commence à 18h le jour choisi et se termine à 06h le lendemain. Les heures suivent le fuseau de la base MySQL. Les anciennes commandes payées sans reçu de caisse ne sont pas comptées.</p>
         </div>
       </section>
-      {serverError && <p role="alert" className="mb-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">{serverError}</p>}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="sticky top-2 z-20 grid h-auto w-full grid-cols-2 gap-2 rounded-2xl border bg-card/95 p-2 shadow-lg backdrop-blur-md sm:grid-cols-3 xl:grid-cols-5">
-          <TabsTrigger value="produits" className="gap-2 py-3"><Coffee className="h-4 w-4" /> Produits</TabsTrigger>
-          <TabsTrigger value="tables" className="gap-2 py-3"><Armchair className="h-4 w-4" /> Tables</TabsTrigger>
-          <TabsTrigger value="serveurs" className="gap-2 py-3"><Users className="h-4 w-4" /> Équipe</TabsTrigger>
-          <TabsTrigger value="reservations" className="gap-2 py-3"><CalendarDays className="h-4 w-4" /> Réservations</TabsTrigger>
-          <TabsTrigger value="fidelite" className="gap-2 py-3"><Gift className="h-4 w-4" /> Fidélité</TabsTrigger>
-        </TabsList>
+      {serverError && <p role="alert" className="mb-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">{serverError}</p>}</TabsContent>
 
         <TabsContent value="produits" className="mt-6 space-y-4"><div><h2 className="text-xl font-semibold">Carte des produits</h2><p className="text-sm text-muted-foreground">Ajoutez, modifiez ou supprimez les produits. Importez leurs photos depuis votre ordinateur.</p></div>
           {s.productsError && <p className="text-sm text-destructive">La carte est temporairement indisponible. Réessayez dans quelques instants.</p>}
@@ -397,7 +402,7 @@ function ManagerSpace() {
             {imagePreview && <div className="md:col-span-6 flex items-center gap-3 rounded-xl bg-secondary/40 p-2"><img src={imagePreview} alt="Aperçu de l'image sélectionnée" className="h-16 w-16 rounded-xl object-cover" /><span className="text-sm text-muted-foreground">Cette photo sera utilisée pour ce produit uniquement.</span></div>}
           </form>
           {s.products.map((p) => (
-            <form key={p.id} className={`${card} grid items-center gap-3 border border-primary/10 sm:grid-cols-2 xl:grid-cols-4`} onSubmit={(event) => { event.preventDefault(); void saveProduct(p); }}>
+            <form key={p.id} {...resourceAttributes("product",p.id)} className={`${card} grid items-center gap-3 border border-primary/10 sm:grid-cols-2 xl:grid-cols-4`} onSubmit={(event) => { event.preventDefault(); void saveProduct(p); }}>
               <div className="flex items-center gap-3 sm:col-span-2 xl:col-span-1">{p.image ? <img src={p.image} alt={p.name} loading="lazy" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/smartcafe-icon.svg"; }} className="h-20 w-20 shrink-0 rounded-2xl bg-secondary object-cover" /> : <div aria-hidden="true" className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-secondary text-muted-foreground"><ImagePlus className="h-6 w-6" /></div>}<div><p className="text-sm font-semibold">{p.name}</p><p className="text-xs text-muted-foreground">{p.stockQuantity === 0 ? 'Rupture de stock' : p.available ? 'Au menu' : 'Masqué au client'}</p></div></div>
               <Input value={productDrafts[p.id]?.name ?? p.name} onChange={(e) => setProductDrafts((d) => ({ ...d, [p.id]: { ...d[p.id], name: e.target.value } }))} />
               <Input value={productDrafts[p.id]?.description ?? p.description} onChange={(e) => setProductDrafts((d) => ({ ...d, [p.id]: { ...d[p.id], description: e.target.value } }))} />
@@ -414,7 +419,7 @@ function ManagerSpace() {
           ))}
         </TabsContent>
 
-        <TabsContent value="tables" className="mt-6 space-y-4"><FloorPlanEditor /><div><h2 className="text-xl font-semibold">Plan et gestion des tables</h2><p className="text-sm text-muted-foreground">Ajoutez, modifiez ou supprimez les tables (suppression protégée si un historique existe).</p></div>
+        <TabsContent value="tables" className="mt-6 space-y-4"><TablePresenceRequests/><FloorPlanEditor /><div><h2 className="text-xl font-semibold">Plan et gestion des tables</h2><p className="text-sm text-muted-foreground">Ajoutez, modifiez ou supprimez les tables (suppression protégée si un historique existe).</p></div>
           <form className={`${card} grid gap-2 md:grid-cols-4`} onSubmit={addTable}>
             <Input required type="number" min={1} placeholder="Numéro" value={tableNumber} onChange={(event) => setTableNumber(event.target.value)} />
             <Input required type="number" min={1} placeholder="Capacité" value={tableCapacity} onChange={(event) => setTableCapacity(event.target.value)} />
@@ -423,7 +428,7 @@ function ManagerSpace() {
           </form>
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
             {s.tables.map((t) => (
-              <div key={t.id} className={`${card} flex flex-wrap items-center justify-between gap-3 border border-primary/10`}>
+              <div key={t.id} {...resourceAttributes("table",t.id)} className={`${card} flex flex-wrap items-center justify-between gap-3 border border-primary/10`}>
                 <div><Input type="number" min={1} defaultValue={t.number} onBlur={(event) => { if (Number(event.target.value) !== t.number) void updateTable(t.id, { tableNumber: Number(event.target.value) }); }} /><select className="mt-1 rounded-md border bg-background px-2 py-1 text-xs" value={t.zone.toLowerCase()} onChange={(event) => void updateTable(t.id, { zone: event.target.value })}><option value="salle">Salle</option><option value="terrasse">Terrasse</option><option value="salon">Salon</option></select></div>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <label className="text-xs">X (%)<Input className="w-16" aria-label={`Position horizontale table ${t.number}`} type="number" min={0} max={100} defaultValue={t.layoutX ?? 20} onBlur={e => { const x = Number(e.target.value); if (Number.isInteger(x) && x >= 0 && x <= 100 && x !== t.layoutX) void updateTable(t.id, {layoutX: x}); }} /></label>
@@ -439,28 +444,31 @@ function ManagerSpace() {
           </div>
         </TabsContent>
 
-        <TabsContent value="serveurs" className="mt-6 space-y-4"><div><h2 className="text-xl font-semibold">Gestion de l’équipe</h2><p className="text-sm text-muted-foreground">Créez, modifiez et supprimez des comptes serveurs (historique protégé).</p></div>
+        <TabsContent value="serveurs" className="mt-6 space-y-4"><div><h2 className="text-xl font-semibold">Gestion de l’équipe</h2><p className="text-sm text-muted-foreground">Créez, modifiez et supprimez des comptes Serveur et Barista (historique protégé).</p></div>
           {serverError && <p role="alert" className="text-sm text-destructive">{serverError}</p>}
           <form className={`${card} grid gap-2 md:grid-cols-4`} onSubmit={createServer}>
-            <Input required minLength={2} placeholder="Nom du serveur" value={srv} onChange={(e) => setSrv(e.target.value)} />
+            <Input required minLength={2} placeholder="Nom complet" value={srv} onChange={(e) => setSrv(e.target.value)} />
             <Input required type="email" placeholder="E-mail" value={serverEmail} onChange={(e) => setServerEmail(e.target.value)} />
             <Input required minLength={8} type="password" placeholder="Mot de passe" value={serverPassword} onChange={(e) => setServerPassword(e.target.value)} />
+            <label className="text-sm">Rôle<select className="block w-full rounded-md border p-2" value={staffRole} onChange={e => setStaffRole(e.target.value as ServerAccount["role"])}><option value="serveur">Serveur</option><option value="barista">Barista</option></select></label>
             <Button type="submit">Créer le compte</Button>
           </form>
           {serverAccounts.map((v) => (
             <div key={v.id} className={`${card} flex flex-wrap items-center justify-between gap-3 border border-primary/10`}>
+              <div className="text-sm font-medium">{v.role === 'barista' ? 'Barista' : 'Serveur'} · {v.active ? 'Actif' : 'Inactif'}</div>
               <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 <Input value={serverDrafts[v.id]?.name ?? v.name} onChange={(e) => setServerDrafts((d) => ({ ...d, [v.id]: { name: e.target.value, email: d[v.id]?.email ?? v.email, password: d[v.id]?.password ?? "" } }))} />
                 <Input type="email" value={serverDrafts[v.id]?.email ?? v.email} onChange={(e) => setServerDrafts((d) => ({ ...d, [v.id]: { name: d[v.id]?.name ?? v.name, email: e.target.value, password: d[v.id]?.password ?? "" } }))} />
                 <Input type="password" placeholder="Nouveau mot de passe" value={serverDrafts[v.id]?.password ?? ""} onChange={(e) => setServerDrafts((d) => ({ ...d, [v.id]: { name: d[v.id]?.name ?? v.name, email: d[v.id]?.email ?? v.email, password: e.target.value } }))} />
                 <Button type="button" onClick={() => void updateServer(v)}>Enregistrer</Button>
               </div>
-              <Button size="sm" variant="destructive" onClick={() => { if (!window.confirm(`Retirer du catalogue le serveur ${v.name} ?`)) return; void api.deleteServerAccount(v.id).then(() => { setServerAccounts(all => all.filter(a => a.id !== v.id)); toast.success("Serveur supprimé"); }).catch(e => toast.error(e instanceof Error ? e.message : "Suppression impossible")); }}><Trash2 className="mr-1 h-4 w-4" /> Supprimer</Button>
+              <Button size="sm" variant="outline" onClick={() => void api.setStaffActive(v.id,!v.active).then(() => setServerAccounts(all => all.map(a=>a.id===v.id?{...a,active:!v.active}:a))).catch(e=>toast.error(e instanceof Error?e.message:'Modification impossible'))}>{v.active?'Désactiver':'Réactiver'}</Button>
+              <Button size="sm" variant="destructive" onClick={() => { if (!window.confirm(`Supprimer le compte ${v.name} ?`)) return; void api.deleteServerAccount(v.id).then(() => { setServerAccounts(all => all.filter(a => a.id !== v.id)); toast.success("Compte supprimé"); }).catch(e => toast.error(e instanceof Error ? e.message : "Suppression impossible")); }}><Trash2 className="mr-1 h-4 w-4" /> Supprimer</Button>
             </div>
           ))}
         </TabsContent>
 
-        <TabsContent value="reservations" className="mt-5 space-y-4">
+        <TabsContent value="reservations" className="mt-5 space-y-4">{target?.resource==="reservation"&&target.id&&!s.reservations.some(r=>r.id===target.id)&&<p role="status">Cette réservation n’est plus disponible.</p>}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-soft"><div><h2 className="text-xl font-semibold">Réservations</h2></div><Button variant="outline" onClick={s.reloadReservations}><RefreshCcw className="mr-2 h-4 w-4" /> Actualiser</Button></div>
           <section aria-label="Calendrier des réservations" className="rounded-2xl border border-primary/10 bg-card p-5 shadow-soft">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -469,17 +477,18 @@ function ManagerSpace() {
             </div>
             {calendarView && <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {s.tables.map(t => {
-                const slots = s.reservations.filter(r => r.tableId === t.id && r.date === calendarDay && !['refusee','annulee'].includes(r.status)).sort((a,b) => a.time.localeCompare(b.time));
+                const slots = s.reservations.filter(r => r.tableId === t.id && r.date === calendarDay && ['en_attente','confirmee'].includes(r.status)).sort((a,b) => a.time.localeCompare(b.time));
                 return <div key={t.id} className="rounded-xl border bg-background/60 p-3"><p className="font-semibold">Table {t.number} · {t.seats} places</p><p className="text-xs text-muted-foreground">{t.zone}</p>{slots.length === 0 ? <p className="mt-2 text-sm text-emerald-700">Aucune réservation ce jour</p> : slots.map(r => <div key={r.id} className="mt-2 rounded-lg bg-secondary/70 p-2 text-sm"><strong>{r.time}</strong> · {r.clientName}<p className="text-xs">{r.people} pers. · {reservationStatusLabels[r.status]}</p></div>)}</div>;
               })}
             </div>}
           </section>
-          {s.reservations.filter(r => !["refusee", "annulee", "terminee"].includes(r.status) && (!calendarView || r.date === calendarDay)).length === 0 && <p className="rounded-2xl bg-card p-6 text-sm text-muted-foreground">Aucune réservation enregistrée pour le moment.</p>}
-          {s.reservations.filter(r => !["refusee", "annulee", "terminee"].includes(r.status) && (!calendarView || r.date === calendarDay)).map((r) => {
+          {s.reservationsError && <div role="alert" className="rounded-xl border border-destructive p-3 text-sm text-destructive">{s.reservationsError}<Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => void s.reloadReservations()}>Réessayer</Button></div>}
+          {!s.reservationsError && s.reservations.filter(r => (target?.resource==="reservation"&&target.id===r.id&&activeTab==="reservations")||(!["refusee", "annulee", "terminee"].includes(r.status) && (!calendarView || r.date === calendarDay))).length === 0 && <p className="rounded-2xl bg-card p-6 text-sm text-muted-foreground">Aucune réservation enregistrée pour le moment.</p>}
+          {s.reservations.filter(r => (target?.resource==="reservation"&&target.id===r.id&&activeTab==="reservations")||(!["refusee", "annulee", "terminee"].includes(r.status) && (!calendarView || r.date === calendarDay))).map((r) => {
             const draft = reservationDrafts[r.id] ?? { date: r.date, time: r.time, people: r.people, tableId: r.tableId };
             const canEdit = ["en_attente", "confirmee"].includes(r.status);
             const onChange = (part: Partial<typeof draft>) => setReservationDrafts((all) => ({ ...all, [r.id]: { ...draft, ...part } }));
-            return <div key={r.id} className="rounded-2xl border border-primary/10 bg-card p-5 shadow-soft">
+            return <div key={r.id} {...resourceAttributes("reservation",r.id)} className="rounded-2xl border border-primary/10 bg-card p-5 shadow-soft">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{r.clientName}</p><p className="text-xs text-muted-foreground">{r.reference ?? `Réservation ${r.id}`} · {r.email}</p></div><span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">{reservationStatusLabels[r.status]}</span></div>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="text-xs text-muted-foreground">Date<Input aria-label="Date de réservation" type="date" disabled={!canEdit} value={draft.date} onChange={(e) => onChange({ date: e.target.value })} /></label>

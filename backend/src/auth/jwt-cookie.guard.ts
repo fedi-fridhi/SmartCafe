@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Request } from 'express';
 import { EmailVerificationService } from './email-verification.service.js';
+import { isRevoked } from './session-revocation.js';
 import { UserEntity } from '../users/user.entity.js';
 
 export interface JwtPayload {
@@ -49,6 +50,7 @@ export class JwtCookieGuard implements CanActivate {
     let payload: JwtPayload;
     try {
       payload = this.jwtService.verify<JwtPayload>(token);
+      if(await isRevoked(this.userRepo.manager,token))throw new Error('Session révoquée');
     } catch {
       throw new UnauthorizedException('Session expirée ou invalide');
     }

@@ -1,18 +1,25 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { tap } from 'rxjs';
+import { tap, catchError, throwError } from 'rxjs';
 import type { Request } from 'express';
 import { mutationEvent } from './live/socket-events.js';
 import { SocketService } from './live/socket.service.js';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, Logger, ValidationPipe, ServiceUnavailableException } from '@nestjs/common';
 import { join } from 'path';
 import cookieParser from 'cookie-parser';
+import { DataSource } from 'typeorm';
+import { assertSchemaReady } from './schema-readiness.js';
 import { AppModule } from './app.module.js';
 import { LiveService } from './live/live.service.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  try {await assertSchemaReady(app.get(DataSource));} catch(e){Logger.error(e instanceof Error?e.message:'Vérification du schéma impossible','Schema');await app.close();process.exitCode=1;return;}
+
+  // Only enable when network topology prevents direct access to the backend.
+  const proxyHops=Number(process.env.TRUST_PROXY_HOPS??0);
+  if(Number.isInteger(proxyHops)&&proxyHops>0&&proxyHops<=2)app.set('trust proxy',proxyHops);
   const live = app.get(LiveService);
   const sockets = app.get(SocketService);
   app.useGlobalInterceptors({
@@ -20,10 +27,10 @@ async function bootstrap() {
       const req = context.switchToHttp().getRequest<Request>();
       return next.handle().pipe(tap(result => {
         const event = mutationEvent(req.method, req.path, result?.status);
-        if (!event || result?.replayed) return;
+        if (!event || result?.replayed || result?.approval) return; // approvals emit only their authorized signals after commit
         live.changed();
         void sockets.publish(event, result ?? {}).catch(() => Logger.warn('Signal temps réel indisponible'));
-      }));
+      }),catchError(error=>{if(['ER_LOCK_WAIT_TIMEOUT','ER_LOCK_DEADLOCK'].includes(error?.driverError?.code??error?.code)){Logger.warn('Transaction MySQL bloquée ou concurrente ; opération interrompue.','Database');return throwError(()=>new ServiceUnavailableException({message:'Base de données temporairement occupée. Réessayez après quelques instants.',code:'DB_BUSY'}));}return throwError(()=>error);}));
     },
   });
 
@@ -55,7 +62,8 @@ async function bootstrap() {
   const corsOrigin = (origin: string | undefined, cb: (err: Error | null, allowed?: boolean) => void) => {
     if (!origin || explicitOrigins.includes(origin)) return cb(null, true);
     if (allowLanDevelopment && /^http:\/\/(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):8080$/.test(origin)) return cb(null, true);
-    cb(new Error('Origine non autorisée'));
+    if (allowLanDevelopment) Logger.warn(`CORS origine refusée : ${JSON.stringify(origin)}`);
+    cb(new ForbiddenException('Origine non autorisée'));
   };
   app.enableCors({
     origin: corsOrigin,

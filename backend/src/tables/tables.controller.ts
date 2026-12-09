@@ -1,15 +1,20 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { JwtCookieGuard } from '../auth/jwt-cookie.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { CreateTableDto } from './dto/create-table.dto.js';
 import { UpdateTableDto } from './dto/update-table.dto.js';
 import { UpdateCleanlinessDto } from './dto/update-cleanliness.dto.js';
+import type { Request } from 'express';
+import { ConsumptionService } from './consumption.service.js';
 import { TablesService } from './tables.service.js';
 
 @Controller('tables')
 export class TablesController {
-  constructor(private readonly service: TablesService) {}
+  constructor(private readonly service: TablesService, private readonly consumption: ConsumptionService) {}
+
+  @Get('consumption') @UseGuards(JwtCookieGuard,RolesGuard) @Roles('gerant','serveur','client')
+  consumptionStatus(@Req() req:Request & {user:{id:number;role:string}}){return this.consumption.list(req.user.role==='client'?req.user.id:undefined); }
 
   @Get()
   findAll() {

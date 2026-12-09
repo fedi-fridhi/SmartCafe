@@ -1,3 +1,4 @@
+import { EmailModule } from '../email/email.module.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
@@ -11,13 +12,16 @@ import { TpePaymentEntity } from './tpe-payment.entity.js';
 import { TpePaymentsController } from './tpe-payments.controller.js';
 import { OrdersController } from './orders.controller.js';
 import { ProductsModule } from '../products/products.module.js';
+import { OrderRateLimit } from './order-rate-limit.js';
 import { OrdersService } from './orders.service.js';
+import { TableEmailAccessService } from './table-email-access.service.js';
+import { ReservationsModule } from '../reservations/reservations.module.js';
 import { LoyaltyModule } from '../loyalty/loyalty.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([OrderEntity, OrderItemEntity, PaymentRecordEntity, TpePaymentEntity, ProductEntity, TableEntity, UserEntity]), AuthModule, LoyaltyModule, ProductsModule],
+  imports: [TypeOrmModule.forFeature([OrderEntity, OrderItemEntity, PaymentRecordEntity, TpePaymentEntity, ProductEntity, TableEntity, UserEntity]), AuthModule, LoyaltyModule, ProductsModule, ReservationsModule, EmailModule],
   controllers: [OrdersController, TpePaymentsController],
-  providers: [OrdersService],
+  providers: [OrdersService, OrderRateLimit, TableEmailAccessService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

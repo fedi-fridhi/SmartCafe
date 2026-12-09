@@ -106,3 +106,44 @@ Aucune nouvelle suppression de fichier/dépendance : cette passe corrige des dé
 - Aucun `terraform apply/destroy`, aucun push Git.
 
 
+
+## Nettoyage ciblé — pourboires libres et séparation du personnel (2026-12-08)
+- `routes/client.tsx` et `routes/serveur.tsx` : suppression des boutons de pourcentage et de leurs calculs associés. Le choix partagé `PaymentChoice` remplace les états de saisie et méthode globaux du Client (désormais par commande), réutilisé sur le suivi Guest. Le calcul de monnaie est centralisé dans `lib/payment-money.ts`. L'ancien état local de demande Client est remplacé par les données rechargées depuis le backend.
+- `routes/serveur.tsx`, `routes/barista.tsx` : suppression des liens inter-dashboards et des imports Link/Coffee devenus inutiles. `RoleGuard` ne contient plus l'exception serveur→barista. Navigation et bannière/pied publics exclus du layout professionnel. Le calcul commun des destinations évite les conditions répétées de redirection ; catalogue non chargé pour les rôles n'en ayant pas besoin (admin, barista, serveur).
+- Backend : réutilisation des DTO, méthodes d'encaissement, colonnes et routes existantes ; création Guest sécurisée partage le même calcul transactionnel. Pas de dépendance retirée ou ajoutée, pas de fichier métier supprimé, pas de migration existante modifiée rétroactivement, pas de données supprimées. Pas d'audit global. Contrôles TypeScript strict et 26 tests frontend, 11 contrôles directs backend réussis ; E2E réels bloqués (voir TEST_REPORT.md).
+
+## Suivi réservation / Barista (08/12/2026)
+- Supprimé le mécanisme `refreshKey` qui réinitialisait le chargement de disponibilités sur chaque événement du même créneau ; remplacé par un seul rafraîchissement actif et une demande en attente.
+- Remplacé le filtrage répétitif des lignes de commande côté kitchen par un regroupement Map, et ajouté une jointure SQL ciblée sur les utilisateurs et tables ; aucune requête par commande.
+- Remplacé les affichages dominants de référence CMD par le nom du client. Références techniques, IDs, migrations et historiques conservés.
+- Aucun fichier métier ni dépendance supprimé dans ce suivi. Aucune nouvelle migration, aucun dump ni secret dans le livrable. Aucun changement MySQL réel ou GitHub.
+
+## 2026-12-08 — Nettoyage ciblé
+Remplacement du flux d'e-mail unique de confirmation par une outbox par événement; ancienne méthode et dépendance de constructeur inutilisées retirées. Cloche Barista locale remplacée par la cloche commune pour éviter les appels en double; partage des sockets par périmètre autorisé. Terminologie « Code privé » harmonisée dans le parcours modifié. Aucun fichier métier, historique, dépendance, table ni donnée réelle supprimé. L'ancien index unique de l'outbox est remplacé par l'unicité (reservation_id,event_type) dans la migration 040. Les migrations 040 et 041 sont additives pour les données. Tests ciblés 32 frontend et 20 backend réussis; MySQL et SMTP réels non exécutés.
+
+## 2026-12-08 — Nettoyage UX ciblé
+- Suppression des cloches Guest intégrées aux formulaires, des listes de notifications dupliquées dans les réclamations, des imports Sparkles et des slogans décoratifs remplacés sur les pages concernées.
+- Suppression des anciens blocs de réclamations intégrés, remplacés par des fenêtres/vues dédiées. Centralisation de la navigation par notification et du format de date dans notification-navigation.tsx; suivi Guest dans guest-notifications.tsx.
+- Aucun fichier entier, dépendance, migration ni donnée métier supprimé lors de cette intervention. Tests ciblés et TypeScript réussis; build Vite bloqué par dépendance native Linux.
+
+## V29 — Nettoyage ciblé sécurité/session/paiement
+- Suppression des anciennes persistances de codes privés et données Guest dans le parcours actif; purge des clés historiques lors de l'initialisation et des changements de compte. Le suivi actif passe par les sessions serveur.
+- Remplacement du champ numérique natif de pourboire par l'Input existant avec saisie décimale; suppression du style disparate et des flèches natives. Nouveau rendu PDF sans décorations/emoji inutiles.
+- Remplacement des créations publiques non liées à une occupation par le contrôle de code, quantités, idempotence, quotas et validation transactionnelle. Aucun fichier métier entier ni dépendance supprimés; aucune suppression physique de données historiques. Pas d'audit global ni réinstallation de dépendances.
+
+## V29 — Plafond par occupation et validation exceptionnelle
+- Remplacement de l'ancien plafond par commande par le calcul du solde cumulé; réutilisation des contrôles de quantité, rate limiting, sessions, idempotence, notifications et transactions existants. Pas de dépendance nouvelle, pas de fichier métier supprimé ni de suppression de données. Pas de variable de seuil dupliquée.
+- Nouveaux modules `orders/order-approval.ts`, `OrderApprovals.tsx`, migration 043 et tests ciblés. Les demandes non validées restent distinctes des commandes et statistiques. 41 tests frontend et 44 contrôles backend réussis; intégration MySQL non exécutée.
+
+## V30 ciblée 044
+Les formulaires réclamations dans reservation.tsx et suivi.tsx ont été remplacés par des liens vers /reclamations ; réutilisation de CustomerMessages. La saisie du code de table ordinaire disparaît du menu et devient un échange de lien; l'ancien endpoint de délivrance et la compatibilité API sont conservés pour ne pas casser les clients existants. Aucun fichier métier entier supprimé, aucune dépendance ajoutée ni retirée. Les tests historiques de validation ont été adaptés au nouveau contrat plutôt que désactivés.
+
+## V30 — OTP table
+Supprimés : interface de copie du lien, parsing du fragment d'URL, API publique de pairing par lien, ancien endpoint de génération de code de table et méthode associée. La table historique `table_order_access` et les migrations 042–044 sont conservées ; la migration additive 045 introduit `table_email_access`. Les autres codes (OTP réservation, code de suivi privé, code exceptionnel) restent distincts. Aucun package ajouté ou retiré.
+
+## V30 — 046
+Suppression ciblée du formulaire Serveur « Autoriser e-mail », de l'endpoint POST table-access/authorize et de la méthode manuelle associée. Les fixtures E2E utilisent la demande de présence, les protections et la migration 045 sont conservées. Aucun autre fichier entier ou dépendance supprimé. Pas de nettoyage de données réelles.
+
+## Migration 047
+- Remplacement des anciennes méthodes NotificationsService qui modifiaient le `read_at` global par des méthodes individuelles; anciennes routes HTTP conservées. Pas de fichier métier supprimé. Pas de dépendance ajoutée ni supprimée. Les anciennes données et les champs de lecture métier restent conservés.
+- Ajout de modules ciblés (staff-history, order-mail, deux composants de dashboard, tests et diagramme); aucune réécriture du projet, aucun changement Terraform.

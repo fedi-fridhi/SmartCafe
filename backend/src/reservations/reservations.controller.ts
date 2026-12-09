@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { ForbiddenException, Body, Controller, Get, Patch, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtCookieGuard } from '../auth/jwt-cookie.guard.js';
 import { OptionalJwtCookieGuard } from '../auth/optional-jwt-cookie.guard.js';
@@ -21,7 +21,7 @@ export class ReservationsController {
   @Post('guest/email/request')
   requestEmail(@Body() dto:GuestEmailDto,@Req() req:Request) {
     checkGuestAttempts('guest-email-request-ip',req.ip ?? 'unknown',30);
-    checkGuestAttempts('guest-email-request',dto.email,10);
+    checkGuestAttempts('guest-email-request',dto.email.trim().toLowerCase(),10);
     return this.guestVerification.request(dto.email);
   }
   @Post('guest/email/verify')
@@ -56,6 +56,7 @@ export class ReservationsController {
   create(@Body() dto: CreateReservationDto, @Req() req: Request) {
     const user = (req as Request & { user?: { id: number; role: string; email: string } }).user;
     if (user?.role === 'client') return this.service.create({...dto,email:user.email},user.id);
+    if(user) throw new ForbiddenException('Cette action est réservée aux clients.');
     checkGuestAttempts('guest-booking-ip',req.ip ?? 'unknown',30);
     checkGuestAttempts('guest-booking-email',dto.email.trim().toLowerCase(),5);
     return this.service.create(dto,null);

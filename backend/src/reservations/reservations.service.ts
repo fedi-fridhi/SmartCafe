@@ -1,8 +1,8 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional, Logger, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createGuestCode, normalizeGuestCode } from '../shared/guest-code.js';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, MoreThan, Repository } from 'typeorm';
 import { TableEntity } from '../tables/table.entity.js';
 import { CreateReservationDto } from './dto/create-reservation.dto.js';
 import { UpdateReservationDto } from './dto/update-reservation.dto.js';
@@ -13,9 +13,11 @@ import { NotificationEntity } from '../notifications/notification.entity.js';
 import { GuestVerificationService } from './guest-verification.service.js';
 import { bookingError, policyFromEnv, normalizePhone, validPhone } from './reservation-policy.js';
 import { normalizeEmail } from '../shared/security-utils.js';
-import { Logger } from '@nestjs/common';
+import { LiveService } from '../live/live.service.js';
+import { SocketService } from '../live/socket.service.js';
 
-const BLOCKING_STATUSES = ['en_attente', 'confirmee'];
+const BLOCKING_STATUSES: ReservationStatus[] = ['en_attente', 'confirmee'];
+const EXPIRY_BATCH_SIZE = 100;
 
 function defaultDurationMinutes(): number {
   const configured = Number(process.env.RESERVATION_DURATION_MINUTES ?? 90);
@@ -39,8 +41,10 @@ function toProfile(entity: ReservationEntity): ReservationProfile {
 }
 
 @Injectable()
-export class ReservationsService {
+export class ReservationsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ReservationsService.name);
+  private expiryTimer?: ReturnType<typeof setInterval>;
+  private expiryRun?: Promise<number>;
   constructor(
     @InjectRepository(ReservationEntity)
     private readonly repo: Repository<ReservationEntity>,
@@ -48,22 +52,70 @@ export class ReservationsService {
     private readonly dataSource: DataSource,
     private readonly emailService: EmailService,
     private readonly guestVerification: GuestVerificationService,
+    @Optional() private readonly live?: LiveService,
+    @Optional() private readonly sockets?: SocketService,
   ) {}
 
-  async expirePastPendingReservations(): Promise<number> {
-    const result = await this.dataSource.query(
-      `UPDATE reservations
-       SET status = 'annulee'
-       WHERE status = 'en_attente'
-         AND DATE_ADD(starts_at, INTERVAL duration_minutes MINUTE) <= ?`,
-      [new Date()],
-    );
-    return Number(result?.affectedRows ?? 0);
+  onModuleInit(): void {
+    // Reuse the existing expiry operation; no destructive parallel cleanup job.
+    const tick = () => { void this.expirePastPendingReservations().catch(() => this.logger.warn('Expiration des réservations indisponible')); };
+    this.expiryTimer = setInterval(tick, 30_000);
+    this.expiryTimer.unref();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.expiryTimer) clearInterval(this.expiryTimer);
+    await this.expiryRun?.catch(() => undefined);
+  }
+
+  expirePastPendingReservations(): Promise<number> {
+    if (this.expiryRun) return this.expiryRun;
+    this.expiryRun = this.expirePendingBatch().finally(() => { this.expiryRun = undefined; });
+    return this.expiryRun;
+  }
+
+  private async expirePendingBatch(): Promise<number> {
+    // Confirmation is already forbidden once starts_at is reached. A pending
+    // booking must not continue blocking its slot after that point.
+    // SKIP LOCKED lets multiple EC2 instances process distinct batches safely.
+    const expired = await this.dataSource.transaction('READ COMMITTED', async manager => {
+      const rows: Array<{id: number; reference: string; clientId: number | null}> = await manager.query(
+        `SELECT id, reference, client_id AS clientId FROM reservations
+         WHERE status = 'en_attente' AND starts_at <= ?
+         ORDER BY starts_at, id LIMIT ${EXPIRY_BATCH_SIZE} FOR UPDATE SKIP LOCKED`, [new Date()]);
+      if (!rows.length) return rows;
+      await manager.query(`UPDATE reservations SET status = 'annulee'
+        WHERE status = 'en_attente' AND id IN (${rows.map(() => '?').join(',')})`, rows.map(row => row.id));
+      const notifications = rows.flatMap(row => [
+        { eventKey: `reservation.expired.${row.id}`, kind: 'reservation_annulee',
+          title: 'Réservation expirée', message: `Réservation ${row.reference} expirée sans confirmation.`,
+          resourceId: row.id, recipientUserId: null, recipientRole: null, readAt: null },
+        ...(row.clientId === null ? [] : [{ eventKey: `client.reservation.expired.${row.id}`, kind: 'reservation_status',
+          title: 'Réservation expirée', message: `Votre réservation ${row.reference} a expiré sans confirmation.`,
+          resourceId: row.id, recipientUserId: row.clientId, recipientRole: null, readAt: null }]),
+      ]);
+      await manager.getRepository(NotificationEntity).upsert(notifications, ['eventKey']);
+      const bookings=await manager.find(ReservationEntity,{where:{id:In(rows.map(r=>r.id))}});
+      for(const booking of bookings)await this.emailService.enqueue(manager,booking,'annulee');
+      return rows;
+    });
+    // Logical archive: terminal rows remain available to reports, complaints,
+    // outbox and private reference lookups, but never block another booking.
+    // Table occupancy and cleanliness are deliberately not changed here.
+    if (expired.length) {
+      this.emailService.kick();
+      this.live?.changed();
+      for (const row of expired) {
+        try { await this.sockets?.publish('reservation.cancelled', {clientId:row.clientId,reference:row.reference}); }
+        catch { this.logger.warn('Signal d’expiration indisponible'); }
+      }
+    }
+    return expired.length;
   }
 
   async findAll(): Promise<ReservationProfile[]> {
     await this.expirePastPendingReservations();
-    const rows = await this.repo.find({ order: { startsAt: 'ASC', createdAt: 'ASC' } });
+    const rows = await this.repo.find({ where: [{ status: 'confirmee' }, { status: 'en_attente', startsAt: MoreThan(new Date()) }], order: { startsAt: 'ASC', createdAt: 'ASC' } });
     return rows.map(toProfile);
   }
 
@@ -82,7 +134,7 @@ export class ReservationsService {
   }
 
   async cancelForClient(id: number, clientId: number): Promise<ReservationProfile> {
-    return this.dataSource.transaction(async manager => {
+    const result = await this.dataSource.transaction(async manager => {
       const reservation = await manager.findOne(ReservationEntity, { where: { id, clientId }, lock: { mode: 'pessimistic_write' } });
       if (!reservation) throw new NotFoundException(`Réservation ${id} introuvable`);
       if (!BLOCKING_STATUSES.includes(reservation.status) || reservation.startsAt.getTime() <= Date.now()) throw new ConflictException('Cette réservation ne peut plus être annulée');
@@ -93,8 +145,16 @@ export class ReservationsService {
         title: 'Réservation annulée par le client', message: `Réservation ${saved.reference}`,
         resourceId: saved.id, recipientUserId: null, readAt: null,
       }));
+      await manager.save(NotificationEntity, manager.create(NotificationEntity, {
+        eventKey: `client.reservation.annulee.${saved.id}`, kind: 'reservation_status',
+        title: 'Réservation annulée', message: `Votre réservation ${saved.reference} est annulée.`,
+        resourceId: saved.id, recipientUserId: clientId, readAt: null,
+      }));
+      if(saved.status==='annulee') await this.emailService.enqueue(manager,saved,'annulee');
       return toProfile(saved);
     });
+    this.emailService.kick();
+    return result;
   }
 
   private guestHash(code: string): string {
@@ -161,12 +221,12 @@ export class ReservationsService {
          AND NOT EXISTS (
            SELECT 1 FROM reservations r
            WHERE r.table_id = t.id
-             AND r.status IN ('en_attente', 'confirmee')
+             AND (r.status = 'confirmee' OR (r.status = 'en_attente' AND r.starts_at > ?))
              AND r.starts_at < ?
              AND DATE_ADD(r.starts_at, INTERVAL r.duration_minutes MINUTE) > ?
          )
        ORDER BY t.table_number ASC`,
-      [partySize, end, startsAt],
+      [partySize, new Date(), end, startsAt],
     );
     if (!rows.length) return [];
     return this.dataSource.getRepository(TableEntity).find({
@@ -204,11 +264,11 @@ export class ReservationsService {
       const overlaps = await queryRunner.manager.query(
         `SELECT id FROM reservations
          WHERE table_id = ?
-           AND status IN (?, ?)
+           AND (status = 'confirmee' OR (status = 'en_attente' AND starts_at > ?))
            AND starts_at < ?
            AND DATE_ADD(starts_at, INTERVAL duration_minutes MINUTE) > ?
-         LIMIT 1`,
-        [dto.tableId, BLOCKING_STATUSES[0], BLOCKING_STATUSES[1], endsAt, startsAt],
+         LIMIT 1 FOR UPDATE`,
+        [dto.tableId, new Date(), endsAt, startsAt],
       );
       if (overlaps.length > 0) {
         throw new ConflictException('Cette table est déjà réservée sur ce créneau');
@@ -240,7 +300,10 @@ export class ReservationsService {
         recipientUserId: null,
         readAt: null,
       }));
+      if(saved.clientId) await queryRunner.manager.save(NotificationEntity,queryRunner.manager.create(NotificationEntity,{eventKey:`client.reservation.created.${saved.id}`,kind:'reservation_status',title:'Réservation enregistrée',message:`Réservation ${saved.reference} en attente de confirmation.`,resourceId:saved.id,recipientUserId:saved.clientId,readAt:null}));
+      await this.emailService.enqueue(queryRunner.manager,saved,'en_attente',guestCode);
       await queryRunner.commitTransaction();
+      this.emailService.kick();
       return { ...toProfile(saved), ...(guestCode ? { guestCode } : {}) };
     } catch (error) {
       await queryRunner.rollbackTransaction();
@@ -283,10 +346,11 @@ export class ReservationsService {
       const endsAt = new Date(startsAt.getTime() + duration * 60_000);
       const conflicts: Array<{ id: number }> = await runner.manager.query(
         `SELECT id FROM reservations
-         WHERE id <> ? AND table_id = ? AND status IN ('en_attente', 'confirmee')
+         WHERE id <> ? AND table_id = ?
+           AND (status = 'confirmee' OR (status = 'en_attente' AND starts_at > ?))
            AND starts_at < ?
-           AND DATE_ADD(starts_at, INTERVAL duration_minutes MINUTE) > ? LIMIT 1`,
-        [id, tableId, endsAt, startsAt],
+           AND DATE_ADD(starts_at, INTERVAL duration_minutes MINUTE) > ? LIMIT 1 FOR UPDATE`,
+        [id, tableId, new Date(), endsAt, startsAt],
       );
       if (conflicts.length) throw new ConflictException('Cette table est réservée sur ce créneau');
       Object.assign(reservation, dto, { startsAt, tableId, partySize, durationMinutes: duration });
@@ -300,7 +364,7 @@ export class ReservationsService {
   }
 
   async changeLifecycle(id: number, action: 'cancel' | 'complete'): Promise<ReservationProfile> {
-    return this.dataSource.transaction(async manager => {
+    const result = await this.dataSource.transaction(async manager => {
       const reservation = await manager.findOne(ReservationEntity, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!reservation) throw new NotFoundException(`Réservation ${id} introuvable`);
       if (action === 'cancel' && !BLOCKING_STATUSES.includes(reservation.status))
@@ -309,14 +373,23 @@ export class ReservationsService {
         throw new ConflictException('Seule une réservation confirmée peut être terminée');
       reservation.status = action === 'cancel' ? 'annulee' : 'terminee';
       const saved = await manager.save(ReservationEntity, reservation);
+      await manager.save(NotificationEntity, manager.create(NotificationEntity, {
+        eventKey: `reservation.${saved.status}.${saved.id}`, kind: `reservation_${saved.status}`,
+        title: action === 'cancel' ? 'Réservation annulée' : 'Réservation terminée',
+        message: `Réservation ${saved.reference} : ${saved.status}.`,
+        resourceId: saved.id, recipientUserId: null, readAt: null,
+      }));
       if (saved.clientId) await manager.save(NotificationEntity, manager.create(NotificationEntity, {
         eventKey: `client.reservation.${saved.status}.${saved.id}`, kind: 'reservation_status',
         title: action === 'cancel' ? 'Réservation annulée' : 'Réservation terminée',
         message: `Réservation ${saved.reference} : ${saved.status}.`,
         resourceId: saved.id, recipientUserId: saved.clientId, readAt: null,
       }));
+      if(saved.status==='annulee') await this.emailService.enqueue(manager,saved,'annulee');
       return toProfile(saved);
     });
+    this.emailService.kick();
+    return result;
   }
 
   async setStatus(id: number, status: Extract<ReservationStatus, 'confirmee' | 'refusee'>): Promise<ReservationProfile> {
@@ -346,14 +419,11 @@ export class ReservationsService {
           resourceId: updated.id, recipientUserId: updated.clientId, readAt: null,
         }));
       }
+      if(status==='confirmee')await manager.insert(NotificationEntity,{eventKey:`server.reservation.confirm.${updated.id}`,kind:'reservation_confirmed',title:'Réservation confirmée',message:`Réservation ${updated.reference} à accueillir.`,resourceId:updated.id,recipientRole:'serveur',recipientUserId:null,readAt:null});
+      await this.emailService.enqueue(manager,updated,status);
       return updated;
     });
-    if (status === 'confirmee') {
-      // Email is best effort. SMTP/outbox failures MUST NOT invalidate an already
-      // committed reservation or cause a client to retry the reservation POST.
-      try { await this.emailService.sendReservationConfirmation(saved); }
-      catch (error) { this.logger.error(`Email de confirmation échoué pour la réservation ${saved.id}`, error instanceof Error ? error.stack : String(error)); }
-    }
+    this.emailService.kick();
     return toProfile(saved);
   }
 
@@ -372,7 +442,7 @@ export class ReservationsService {
   }
 
   async findByPublicReference(reference:string,code:string,cancel=false) {
-    return this.dataSource.transaction(async manager=>{
+    const result=await this.dataSource.transaction(async manager=>{
       const r=await manager.findOne(ReservationEntity,{where:{reference:reference.toUpperCase()},lock:{mode:'pessimistic_write'}});
       const hash=this.guestHash(code);
       if (!r || !r.guestClaimHash || !/^[a-f0-9]{64}$/.test(r.guestClaimHash) || !timingSafeEqual(Buffer.from(r.guestClaimHash,'hex'),Buffer.from(hash,'hex')) || r.clientId!==null) throw new NotFoundException('Référence ou code incorrect');
@@ -381,9 +451,12 @@ export class ReservationsService {
         r.status='annulee';
         await manager.save(ReservationEntity,r);
         await manager.save(NotificationEntity,manager.create(NotificationEntity,{eventKey:`reservation.guest.cancelled.${r.id}`,kind:'reservation_annulee',title:'Réservation annulée par le visiteur',message:`Réservation ${r.reference}`,resourceId:r.id,recipientUserId:null,readAt:null}));
+        await this.emailService.enqueue(manager,r,'annulee');
       }
       return {reference:r.reference,startsAt:r.startsAt,partySize:r.partySize,tableId:r.tableId,status:r.status};
     });
+    if(cancel)this.emailService.kick();
+    return result;
   }
 
   private parsePositiveInteger(value: string, label: string): number {

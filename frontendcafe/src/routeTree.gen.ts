@@ -15,6 +15,7 @@ import { Route as ClientRouteImport } from './routes/client'
 import { Route as ConnexionRouteImport } from './routes/connexion'
 import { Route as GerantRouteImport } from './routes/gerant'
 import { Route as MenuRouteImport } from './routes/menu'
+import { Route as ReclamationsRouteImport } from './routes/reclamations'
 import { Route as ReservationRouteImport } from './routes/reservation'
 import { Route as ServeurRouteImport } from './routes/serveur'
 import { Route as SuiviRouteImport } from './routes/suivi'
@@ -49,6 +50,11 @@ const MenuRoute = MenuRouteImport.update({
   path: '/menu',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReclamationsRoute = ReclamationsRouteImport.update({
+  id: '/reclamations',
+  path: '/reclamations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReservationRoute = ReservationRouteImport.update({
   id: '/reservation',
   path: '/reservation',
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/connexion': typeof ConnexionRoute
   '/gerant': typeof GerantRoute
   '/menu': typeof MenuRoute
+  '/reclamations': typeof ReclamationsRoute
   '/reservation': typeof ReservationRoute
   '/serveur': typeof ServeurRoute
   '/suivi': typeof SuiviRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/connexion': typeof ConnexionRoute
   '/gerant': typeof GerantRoute
   '/menu': typeof MenuRoute
+  '/reclamations': typeof ReclamationsRoute
   '/reservation': typeof ReservationRoute
   '/serveur': typeof ServeurRoute
   '/suivi': typeof SuiviRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/connexion': typeof ConnexionRoute
   '/gerant': typeof GerantRoute
   '/menu': typeof MenuRoute
+  '/reclamations': typeof ReclamationsRoute
   '/reservation': typeof ReservationRoute
   '/serveur': typeof ServeurRoute
   '/suivi': typeof SuiviRoute
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/connexion'
     | '/gerant'
     | '/menu'
+    | '/reclamations'
     | '/reservation'
     | '/serveur'
     | '/suivi'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/connexion'
     | '/gerant'
     | '/menu'
+    | '/reclamations'
     | '/reservation'
     | '/serveur'
     | '/suivi'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/connexion'
     | '/gerant'
     | '/menu'
+    | '/reclamations'
     | '/reservation'
     | '/serveur'
     | '/suivi'
@@ -142,6 +154,7 @@ export interface RootRouteChildren {
   ConnexionRoute: typeof ConnexionRoute
   GerantRoute: typeof GerantRoute
   MenuRoute: typeof MenuRoute
+  ReclamationsRoute: typeof ReclamationsRoute
   ReservationRoute: typeof ReservationRoute
   ServeurRoute: typeof ServeurRoute
   SuiviRoute: typeof SuiviRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MenuRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reclamations': {
+      id: '/reclamations'
+      path: '/reclamations'
+      fullPath: '/reclamations'
+      preLoaderRoute: typeof ReclamationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reservation': {
       id: '/reservation'
       path: '/reservation'
@@ -222,6 +242,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConnexionRoute: ConnexionRoute,
   GerantRoute: GerantRoute,
   MenuRoute: MenuRoute,
+  ReclamationsRoute: ReclamationsRoute,
   ReservationRoute: ReservationRoute,
   ServeurRoute: ServeurRoute,
   SuiviRoute: SuiviRoute,

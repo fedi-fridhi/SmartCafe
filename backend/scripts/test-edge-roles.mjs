@@ -117,7 +117,10 @@ try {
   const slot=new Date();slot.setUTCDate(slot.getUTCDate()+2);slot.setUTCHours(10,0,0,0);
   const booking=await request('client','/reservations','POST',{visitorName:'Client Edge',email:'client@edge.example.test',startsAt:slot.toISOString(),partySize:1,tableId:table.id});
   await request('gerant','/reservations/'+booking.id+'/confirm','PATCH');
-  const cart={tableId:table.id,items:[{productId,quantity:1}]};
+  await request('serveur',`/tables/${table.id}/status`,'PATCH',{status:'occupee'});
+  await request('serveur','/orders/table-access/authorize','POST',{tableId:table.id,email:'client@edge.example.test'});
+  await request('client','/orders/table-access/client','POST',{tableId:table.id});
+  const cart={tableId:table.id,requestKey:crypto.randomUUID(),items:[{productId,quantity:1}]};
   const order=await request('client','/orders','POST',cart);
   for(const label of ['Accepter','Commencer','Marquer prête']) await button('barista',label,order.reference);
   await button('serveur','Marquer servie',order.reference);

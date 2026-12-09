@@ -2,8 +2,10 @@ import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/co
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { Repository } from 'typeorm';
+import { randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
 import { UserEntity } from '../users/user.entity.js';
+import { revokeAuthSession } from './session-revocation.js';
 import type { JwtPayload } from './jwt-cookie.guard.js';
 import { normalizeEmail, isDuplicateKey } from '../shared/security-utils.js';
 import type { RegisterDto } from './dto/register.dto.js';
@@ -65,6 +67,8 @@ export class AuthService {
     }
   }
 
+  async revoke(token:unknown){await revokeAuthSession(this.userRepo.manager,this.jwtService,token);}
+
   /** Génère le JWT signé avec le secret chargé depuis .env via ConfigModule. */
   createToken(user: UserEntity): string {
     const payload: JwtPayload = {
@@ -72,6 +76,6 @@ export class AuthService {
       email: user.email,
       role: user.role,
     };
-    return this.jwtService.sign(payload);
+    return this.jwtService.sign(payload,{jwtid:randomUUID()});
   }
 }

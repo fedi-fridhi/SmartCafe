@@ -1,14 +1,17 @@
-import { CustomerMessages } from '@/components/shared/CustomerMessages';
+import { useGuestNotifications } from "@/lib/guest-notifications";
+import { useNotificationFocus, resourceAttributes } from "@/lib/notification-navigation";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Armchair, ArrowRight, CalendarDays, Check, Clock3, Coffee, DoorOpen, Info, Leaf, MapPin, RefreshCw, Sparkles, Users, UtensilsCrossed } from "lucide-react";
+import { Armchair, ArrowRight, CalendarDays, Check, Clock3, Coffee, DoorOpen, Info, Leaf, MapPin, RefreshCw, Users, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, type TableRecord } from "@/services/api";
 import { timeSlots } from "@/data/mock";
 import { useStore } from "@/lib/store";
+import { useLiveUpdates } from "@/hooks/use-live-updates";
+import { reservationBlockReason, normalizeVisitorName } from "@/lib/reservation-form";
 
 export const Route = createFileRoute("/reservation")({
   head: () => ({ meta: [
@@ -19,6 +22,7 @@ export const Route = createFileRoute("/reservation")({
 });
 
 type FloorZone = "Terrasse" | "Salle" | "Salon";
+const statusLabels: Record<string,string> = {en_attente:'En attente de confirmation',confirmee:'Confirmée',refusee:'Refusée',annulee:'Annulée',terminee:'Terminée'};
 const zoneOptions: Array<{ name: FloorZone; icon: typeof Coffee; detail: string }> = [
   { name: "Terrasse", icon: Leaf, detail: "Un coin de fraîcheur" },
   { name: "Salle", icon: Coffee, detail: "Au cœur du café" },
@@ -98,8 +102,9 @@ function FloorTable({ table, selected, isFree, isLoading, onSelect }: {
   );
 }
 
-function ReservationPage() {
-  const { role } = useStore();
+export function ReservationPage() {
+  const guestTracking = useGuestNotifications();
+  const { role, user, authLoading } = useStore();
   const [date, setDate] = useState(localDate(1));
   const [time, setTime] = useState("10:00");
   const [people, setPeople] = useState(2);
@@ -111,21 +116,42 @@ function ReservationPage() {
   const [emailRequired,setEmailRequired]=useState<boolean|null>(null);
   const [emailCode,setEmailCode]=useState("");
   const [emailProof,setEmailProof]=useState("");
+  const [proofDeadline,setProofDeadline]=useState(0);
+  const emailLock = useRef(false);
   const [emailBusy,setEmailBusy]=useState(false);
   const [emailMessage,setEmailMessage]=useState("");
   useEffect(()=>{let active=true;api.reservationConfig().then(c=>{if(active)setEmailRequired(c.emailVerificationRequired);}).catch(()=>{if(active)setEmailMessage("Configuration de sécurité indisponible. Actualisez la page.");});return()=>{active=false;};},[]);
+  useEffect(() => {
+    if (!emailProof || !proofDeadline) return;
+    const timer = window.setTimeout(() => {
+      setEmailProof(""); setEmailCode(""); setEmailMessage("Vérification expirée. Demandez un nouveau code.");
+    }, Math.max(0, proofDeadline - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [emailProof, proofDeadline]);
   async function verifyEmail(send:boolean) {
+    if (emailLock.current || submitLock.current) return;
+    emailLock.current=true;
     setEmailBusy(true);setEmailMessage("");
     try {
-      if (send) {setEmailProof("");await api.requestGuestEmail(email);setEmailMessage("Code demandé. Consultez votre boîte e-mail.");}
-      else {const result=await api.verifyGuestEmail(email,emailCode);setEmailProof(result.proof);setEmailMessage("Adresse vérifiée pour cette réservation.");}
+      if (send) {setEmailProof("");await api.requestGuestEmail(email.trim());setEmailMessage("Code demandé. Consultez votre boîte e-mail.");}
+      else {
+        const requestedAt = Date.now();
+        const result=await api.verifyGuestEmail(email.trim(),emailCode);
+        if (!/^[a-f0-9]{64}$/.test(result.proof ?? "")) throw new Error("Réponse de vérification invalide. Demandez un nouveau code.");
+        setEmailProof(result.proof);
+        setProofDeadline(requestedAt + 15 * 60_000);
+        setEmailMessage("Adresse vérifiée pour cette réservation.");
+      }
     } catch(e) {setEmailMessage(e instanceof Error?e.message:"Vérification impossible");}
-    finally {setEmailBusy(false);}
+    finally {emailLock.current=false;setEmailBusy(false);}
   }
   const [tables, setTables] = useState<TableRecord[]>([]);
   const [availableIds, setAvailableIds] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState("");
+  const submitLock = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [guestCode, setGuestCode] = useState<string | null>(null);
@@ -134,70 +160,122 @@ function ReservationPage() {
   const [verifyReference,setVerifyReference]=useState("");
   const [verifiedBooking,setVerifiedBooking] = useState<{reference:string;code:string}|null>(null);
   const [canCancel,setCanCancel]=useState(false);
+  const [bookingStatus,setBookingStatus]=useState("en_attente");
+  const trackedStatus=useRef<string|null>(null);
+  const trackedBooking=useRef(verifiedBooking); trackedBooking.current=verifiedBooking;
   const [verifyResult, setVerifyResult] = useState<string | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const refreshAvailability = useRef<() => void>(() => {});
+  useNotificationFocus("/reservation", tab => {
+    if (guestTracking.booking) {
+      setVerifyReference(guestTracking.booking.reference);
+      setVerifyCode(guestTracking.booking.code);
+      setVerifiedBooking(guestTracking.booking);
+    }
+  });
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem('smartcafe_guest_reservation') || 'null') as { reference?: string; code?: string; name?: string; email?: string } | null;
-      if (saved?.code) { setVerifyCode(saved.code); setVerifyName(saved.name || ''); setVerifyReference(saved.reference || ''); }
-    } catch { /* Le formulaire manuel reste disponible. */ }
-  }, []);
+    if(guestTracking.booking){setVerifyCode(guestTracking.booking.code);setVerifyReference(guestTracking.booking.reference);setVerifiedBooking(guestTracking.booking);}
+  },[guestTracking.booking]);
 
-  const startsAt = useMemo(() => new Date(`${date || localDate()}T${time}:00+01:00`).toISOString(), [date, time]);
+  const startsAt = useMemo(() => {
+    const value = new Date(`${date}T${time}:00+01:00`);
+    return date && Number.isFinite(value.getTime()) ? value.toISOString() : "";
+  }, [date, time]);
+  const slotKey = `${startsAt}|${people}`;
+  const availabilityLoading = loading || loadedKey !== slotKey;
   const selected = tables.find((table) => table.id === selectedId) ?? null;
   const sortedTables = useMemo(() => [...tables].sort((a, b) => a.tableNumber - b.tableNumber), [tables]);
   const capacityFree = sortedTables.filter((table) => availableIds.has(table.id) && table.capacity >= people).length;
 
   useEffect(() => {
     let active = true;
+    let pending = false;
+    let queued = false;
+    // A slot change requires a fresh answer. Background refreshes must not
+    // invalidate a previously checked slot while a guest is typing an OTP.
     setLoading(true);
-    setError(null);
-    setSelectedId(null);
-    setAvailableIds(new Set());
-    Promise.all([api.getTables(), api.getAvailability(startsAt, people)])
-      .then(([list, available]) => {
-        if (!active) return;
-        setTables(list);
-        setAvailableIds(new Set(available.map((table) => table.id)));
-      })
-      .catch(() => {
-        if (!active) return;
+    setAvailabilityError(null);
+    const refresh = () => {
+      if (!active) return;
+      if (pending) { queued = true; return; }
+      if (!startsAt || new Date(startsAt).getTime() <= Date.now()) {
         setAvailableIds(new Set());
-        setTables([]);
-        setError("Impossible de charger le plan ou les disponibilités. Réessayez pour réserver en toute sécurité.");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [startsAt, people, refreshKey]);
+        setSelectedId(null);
+        setLoadedKey(slotKey);
+        setLoading(false);
+        setAvailabilityError("Choisissez un créneau dans le futur.");
+        return;
+      }
+      pending = true;
+      Promise.all([api.getTables(), api.getAvailability(startsAt, people)])
+        .then(([list, available]) => {
+          if (!active) return;
+          const ids = new Set(available.filter(table => table.capacity >= people).map(table => table.id));
+          setTables(list);
+          setAvailableIds(ids);
+          setSelectedId(previous => previous !== null && ids.has(previous) ? previous : null);
+          setAvailabilityError(null);
+        })
+        .catch((reason: unknown) => {
+          if (!active) return;
+          // Keep the form and selection; fail closed until a new check succeeds.
+          setAvailabilityError(reason instanceof Error ? reason.message : "Impossible de charger les disponibilités. Réessayez.");
+        })
+        .finally(() => {
+          pending = false;
+          if (!active) return;
+          setLoadedKey(slotKey);
+          setLoading(false);
+          if (queued) { queued = false; refresh(); }
+        });
+    };
+    refreshAvailability.current = refresh;
+    refresh();
+    return () => { active = false; refreshAvailability.current = () => {}; };
+  }, [startsAt, people, slotKey]);
+
+  useLiveUpdates(() => { if (!submitLock.current) refreshAvailability.current(); });
+  const reservationEmail = role === "client" ? (user?.email ?? "") : email;
+  const blockedReason = reservationBlockReason({
+    authLoading, submitting, loading: availabilityLoading, availabilityError,
+    startsAt, partySize: people, selectedId: selected?.id ?? null, availableIds, name,
+    email: reservationEmail, phone, guest: role !== "client", emailRequired, emailProof, emailBusy,
+  });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || loading || !selectedId || !availableIds.has(selectedId)) return;
-    if (!date) { setError("Choisissez une date de réservation."); return; }
-    if (new Date(startsAt).getTime() <= Date.now()) { setError("Choisissez un créneau dans le futur."); return; }
+    if (submitLock.current || emailLock.current || blockedReason || selectedId === null) return;
+    if (role !== "client" && emailRequired && Date.now() >= proofDeadline) {
+      setEmailProof(""); setEmailCode(""); setEmailMessage("Vérification expirée. Demandez un nouveau code."); return;
+    }
+    submitLock.current = true;
     setSubmitting(true);
-    setError(null);
+    setSubmitError(null);
     try {
-      const reservation = await api.createReservation({ visitorName: name.trim(), email: email.trim(), ...(role !== "client" ? {phone:phone.trim(), ...(emailProof?{emailProof}:{})}:{}), startsAt, partySize: people, tableId: selectedId });
+      const reservation = await api.createReservation({ visitorName: normalizeVisitorName(name), email: reservationEmail.trim(), ...(role !== "client" ? {phone:phone.trim(), ...(emailProof?{emailProof}:{})}:{}), startsAt, partySize: people, tableId: selectedId });
       setEmailProof("");setEmailCode("");setEmailMessage("");
       setReference(reservation.reference);
+      setBookingStatus(reservation.status ?? "en_attente");
+      if(reservation.guestCode){guestTracking.trackBooking({reference:reservation.reference,code:reservation.guestCode});setVerifiedBooking({reference:reservation.reference,code:reservation.guestCode}); trackedStatus.current=reservation.status ?? "en_attente";}
       setGuestCode(reservation.guestCode ?? null);
       setVerifyCode(reservation.guestCode ?? '');
-      if (reservation.guestCode) {
-        try { sessionStorage.setItem('smartcafe_guest_reservation', JSON.stringify({ reference: reservation.reference, code: reservation.guestCode, name: name.trim(), email: email.trim() })); } catch { /* Copie manuelle possible. */ }
-      }
-      setVerifyName(name.trim());
+
+      setVerifyName(normalizeVisitorName(name));
+      if(role!=="client"){setName("");setEmail("");setPhone("");setProofDeadline(0);}
       setVerifyReference(reservation.reference);setCanCancel(false);
       setSelectedId(null);
-      setRefreshKey((value) => value + 1);
+      refreshAvailability.current();
       toast.success("Réservation enregistrée ! Elle est en attente de confirmation du gérant.");
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "";
-      setError(message || "La réservation n’a pas pu être enregistrée. Vérifiez vos informations et réessayez.");
-      setRefreshKey((value) => value + 1);
-    } finally { setSubmitting(false); }
+      setSubmitError(message || "La réservation n’a pas pu être enregistrée. Vérifiez vos informations et réessayez.");
+      // A rolled-back booking does not consume the proof. Reset only an explicitly rejected proof.
+      if (/vérification e-mail expirée|vérifiez votre adresse e-mail/i.test(message)) {
+        setEmailProof(""); setEmailCode(""); setEmailMessage("Demandez un nouveau code de vérification.");
+      }
+      refreshAvailability.current();
+    } finally { submitLock.current = false; setSubmitting(false); }
   }
 
   async function verifyGuest(event: FormEvent<HTMLFormElement>) {
@@ -208,6 +286,8 @@ function ReservationPage() {
     try {
       const booking = verifyReference.trim() ? await api.findGuestReference(verifyReference.trim().toUpperCase(),verifyCode.trim()) : await api.verifyGuestReservation({ visitorName: verifyName.trim(), code: verifyCode.trim() });
       setVerifiedBooking({reference:booking.reference,code:verifyCode.trim()});
+      setVerifyReference(booking.reference);guestTracking.trackBooking({reference:booking.reference,code:verifyCode.trim()});
+      if(!reference||reference===booking.reference)setBookingStatus(booking.status); trackedStatus.current=booking.status;
       setCanCancel(!!verifyReference.trim() && ['en_attente','confirmee'].includes(booking.status) && new Date(booking.startsAt).getTime()>Date.now());
       const statuses: Record<string, string> = { en_attente: 'En attente de confirmation', confirmee: 'Confirmée', refusee: 'Refusée', annulee: 'Annulée', terminee: 'Terminée' };
       setVerifyResult(`Réservation ${booking.reference} : ${statuses[booking.status] ?? booking.status}.`);
@@ -215,10 +295,33 @@ function ReservationPage() {
     finally { setVerifyBusy(false); }
   }
 
+  useEffect(()=>{
+    const b=guestTracking.bookingStatus;
+    if(!b||!verifiedBooking||guestTracking.booking?.reference!==verifiedBooking.reference||guestTracking.booking.code!==verifiedBooking.code)return;
+    trackedStatus.current=b.status;
+    if(!reference||reference===b.reference)setBookingStatus(b.status);
+    setVerifyResult(`Réservation ${b.reference} : ${statusLabels[b.status]??b.status}.`);
+    setCanCancel(['en_attente','confirmee'].includes(b.status)&&new Date(b.startsAt).getTime()>Date.now());
+  },[guestTracking.bookingStatus,verifiedBooking,reference]);
+  useLiveUpdates(async()=>{
+    if(!verifiedBooking)return;
+    const key=verifiedBooking.reference;
+    try {
+      const b=await api.findGuestReference(key,verifiedBooking.code);
+      if(trackedBooking.current?.reference!==key||trackedBooking.current.code!==verifiedBooking.code)return;
+      if(trackedStatus.current!==null && trackedStatus.current!==b.status) toast.info(`Réservation : ${statusLabels[b.status]??b.status}`);
+      trackedStatus.current=b.status;
+      guestTracking.trackBooking(verifiedBooking);
+      if(!reference||reference===b.reference)setBookingStatus(b.status);
+      setVerifyResult(`Réservation ${b.reference} : ${statusLabels[b.status]??b.status}.`);
+      setCanCancel(['en_attente','confirmee'].includes(b.status)&&new Date(b.startsAt).getTime()>Date.now());
+    }catch{/* preserve the last verified status; polling retries */}
+  },!!verifiedBooking&&(!guestTracking.managed||guestTracking.booking?.reference!==verifiedBooking.reference||guestTracking.booking.code!==verifiedBooking.code),verifiedBooking?{kind:'reservation',...verifiedBooking}:undefined);
+
   async function cancelGuest() {
-    if (!canCancel || verifyBusy || !window.confirm("Annuler cette réservation ?")) return;
+    if (!canCancel || !verifiedBooking || verifyBusy || !window.confirm("Annuler cette réservation ?")) return;
     setVerifyBusy(true);
-    try {await api.cancelGuestReference(verifyReference.trim().toUpperCase(),verifyCode.trim());setVerifyResult("Réservation annulée.");setCanCancel(false);setRefreshKey(v=>v+1);}
+    try {await api.cancelGuestReference(verifiedBooking.reference,verifiedBooking.code);setVerifyResult("Réservation annulée.");setBookingStatus("annulee");trackedStatus.current="annulee";setCanCancel(false);void guestTracking.refreshBooking().catch(()=>{});refreshAvailability.current();}
     catch(e){setVerifyResult(e instanceof Error?e.message:"Annulation impossible");}
     finally{setVerifyBusy(false);}
   }
@@ -228,25 +331,23 @@ function ReservationPage() {
       <div className="mx-auto max-w-[1450px] px-4 pb-20 pt-8 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#ead9c5] bg-[#fffaf5] px-3 py-1 text-xs font-semibold uppercase tracking-[0.15em] text-[#9d6738]"><Sparkles className="h-3.5 w-3.5" /> Une place pour chaque moment</div>
             <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">Choisissez votre <span className="italic text-[#bd8050]">table</span></h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#78665b] sm:text-base">Explorez notre café comme si vous y étiez. Choisissez votre date, votre heure et votre coin préféré, puis réservez en quelques instants.</p>
           </div>
-          <div className="inline-flex items-center gap-2 self-start rounded-xl border border-[#e9daca] bg-white px-4 py-3 text-sm shadow-sm"><Coffee className="h-5 w-5 text-[#b47b4c]" /><span>Votre moment SmartCafé vous attend.</span></div>
         </div>
 
-        {reference && <div role="status" className="mb-5 flex gap-3 rounded-2xl border border-[#bcd9b5] bg-[#eef8e9] p-5 text-sm text-[#345537]"><Check className="mt-0.5 h-5 w-5 shrink-0" /><div className="space-y-2"><strong>Réservation enregistrée !</strong><p>Référence : <strong>{reference}</strong></p>{guestCode && <><p>Code court : <strong className="rounded-lg bg-white px-3 py-1 text-lg tracking-[.16em]">{guestCode}</strong></p><p>Conservez ce code privé avec votre référence ou votre nom complet pour consulter le statut sans compte. Le gérant doit encore la confirmer.</p><Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(`Référence : ${reference}\nCode : ${guestCode}`); }}>Copier mon reçu</Button></>}</div></div>}
-        <details className="mb-6 rounded-[24px] border border-[#e8d9cb] bg-white p-5 shadow-sm">
+        {reference && <div role="status" className="mb-5 flex gap-3 rounded-2xl border border-[#bcd9b5] bg-[#eef8e9] p-5 text-sm text-[#345537]"><Check className="mt-0.5 h-5 w-5 shrink-0" /><div className="space-y-2"><strong>Réservation enregistrée !</strong><p>Référence : <strong>{reference}</strong></p>{guestCode && <><p>Code privé : <strong className="rounded-lg bg-white px-3 py-1 text-lg tracking-[.16em]">{guestCode}</strong></p><p>Conservez ce code privé avec votre référence ou votre nom complet pour consulter le statut sans compte. {bookingStatus==='en_attente'?'Le gérant doit encore la confirmer.':`Statut : ${statusLabels[bookingStatus]??bookingStatus}.`}</p><Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(`Référence : ${reference}\nCode privé : ${guestCode}`); }}>Copier mon reçu</Button></>}</div></div>}
+        <details {...(verifiedBooking?resourceAttributes("guest-booking",verifiedBooking.reference):{})} open={!!verifiedBooking} className="mb-6 rounded-[24px] border border-[#e8d9cb] bg-white p-5 shadow-sm">
           <summary className="cursor-pointer font-semibold">J’ai déjà réservé sans compte · Vérifier ma réservation</summary>
           <form onSubmit={verifyGuest} className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">Référence publique<Input className="mt-1 font-mono uppercase" maxLength={13} value={verifyReference} onChange={e=>{setVerifyReference(e.target.value.toUpperCase());setCanCancel(false);}} placeholder="SC-XXXXXXXXXX"/></label>
+            <label className="text-sm">Référence publique<Input className="mt-1 font-mono uppercase" maxLength={13} value={verifyReference} onChange={e=>{setVerifyReference(e.target.value.toUpperCase());setCanCancel(false);setVerifiedBooking(null);setVerifyResult(null);trackedStatus.current=null;}} placeholder="SC-XXXXXXXXXX"/></label>
             {!verifyReference && <label className="text-sm">Nom complet (ancien suivi)<Input className="mt-1" required minLength={2} maxLength={100} autoComplete="name" value={verifyName} onChange={e => setVerifyName(e.target.value)} placeholder="Nom indiqué à la réservation"/></label>}
-            <label className="text-sm">Code privé<Input className="mt-1 font-mono uppercase tracking-widest" required maxLength={10} autoComplete="off" value={verifyCode} onChange={e => {setVerifyCode(e.target.value.toUpperCase());setCanCancel(false);}} placeholder="Ex. K7M4P9R2TX"/></label>
+            <label className="text-sm">Code privé<Input className="mt-1 font-mono uppercase tracking-widest" required maxLength={10} autoComplete="off" value={verifyCode} onChange={e => {setVerifyCode(e.target.value.toUpperCase());setCanCancel(false);setVerifiedBooking(null);setVerifyResult(null);trackedStatus.current=null;}} placeholder="Ex. K7M4P9R2TX"/></label>
             <Button type="submit" className="sm:col-span-2" disabled={verifyBusy}>{verifyBusy ? 'Vérification…' : 'Vérifier ma réservation'}</Button>
             {canCancel && <Button type="button" variant="outline" disabled={verifyBusy} onClick={()=>void cancelGuest()}>Annuler ma réservation</Button>}
             {verifyResult && <p role="status" className="sm:col-span-2 rounded-xl bg-[#f1e6d9] p-3 text-sm">{verifyResult}</p>}
           </form>
-          {verifiedBooking && verifiedBooking.code === verifyCode.trim() && <CustomerMessages key={verifiedBooking.reference} booking={verifiedBooking}/>}
+          {verifiedBooking && verifiedBooking.code === verifyCode.trim() && <Button asChild variant="outline" className="mt-3"><Link to="/reclamations">Mes réclamations</Link></Button>}
         </details>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
@@ -257,20 +358,20 @@ function ReservationPage() {
                 <div className="flex items-center gap-2 text-xs"><span className="h-2.5 w-2.5 rounded-full bg-[#719875]" /> Libre <span className="ml-2 h-2.5 w-2.5 rounded-full bg-[#c38478]" /> Indisponible <span className="ml-2 h-2.5 w-2.5 rounded-full bg-[#d7a75e]" /> Choisie</div>
               </div>
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                <div><Label htmlFor="reservation-date" className="mb-1.5 flex items-center gap-1.5 text-xs"><CalendarDays className="h-3.5 w-3.5" /> Date</Label><Input id="reservation-date" type="date" min={localDate()} value={date} onChange={(e) => setDate(e.target.value)} className="bg-[#fcf8f3]" /></div>
-                <div><Label htmlFor="reservation-time" className="mb-1.5 flex items-center gap-1.5 text-xs"><Clock3 className="h-3.5 w-3.5" /> Heure (Tunis)</Label><select id="reservation-time" value={time} onChange={(e) => setTime(e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-[#fcf8f3] px-3 text-sm">{timeSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}</select></div>
-                <div><Label htmlFor="reservation-people" className="mb-1.5 flex items-center gap-1.5 text-xs"><Users className="h-3.5 w-3.5" /> Personnes</Label><Input id="reservation-people" type="number" min={1} max={20} value={people} onChange={(e) => setPeople(Math.min(20, Math.max(1, Number(e.target.value) || 1)))} className="bg-[#fcf8f3]" /></div>
+                <div><Label htmlFor="reservation-date" className="mb-1.5 flex items-center gap-1.5 text-xs"><CalendarDays className="h-3.5 w-3.5" /> Date</Label><Input id="reservation-date" type="date" min={localDate()} value={date} disabled={submitting} onChange={(e) => { setDate(e.target.value); setSelectedId(null); setSubmitError(null); }} className="bg-[#fcf8f3]" /></div>
+                <div><Label htmlFor="reservation-time" className="mb-1.5 flex items-center gap-1.5 text-xs"><Clock3 className="h-3.5 w-3.5" /> Heure (Tunis)</Label><select id="reservation-time" value={time} disabled={submitting} onChange={(e) => { setTime(e.target.value); setSelectedId(null); setSubmitError(null); }} className="flex h-10 w-full rounded-md border border-input bg-[#fcf8f3] px-3 text-sm">{timeSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}</select></div>
+                <div><Label htmlFor="reservation-people" className="mb-1.5 flex items-center gap-1.5 text-xs"><Users className="h-3.5 w-3.5" /> Personnes</Label><Input id="reservation-people" type="number" min={1} max={20} value={people} disabled={submitting} onChange={(e) => { setPeople(Math.min(20, Math.max(1, Number(e.target.value) || 1))); setSelectedId(null); setSubmitError(null); }} className="bg-[#fcf8f3]" /></div>
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-[#826e61]">Zones :</span>
                 {(["Toutes", "Terrasse", "Salle", "Salon"] as const).map((option) => <button key={option} type="button" onClick={() => setZone(option)} aria-pressed={zone === option} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${zone === option ? "border-[#4b3022] bg-[#4b3022] text-white" : "border-[#e8dacd] bg-[#fffaf4] text-[#776255] hover:border-[#bc9577]"}`}>{option === "Toutes" ? "Tout le café" : option}</button>)}
-                <Button type="button" size="sm" variant="ghost" className="ml-auto text-xs" disabled={loading} onClick={() => setRefreshKey((v) => v + 1)}><RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Actualiser</Button>
+                <Button type="button" size="sm" variant="ghost" className="ml-auto text-xs" disabled={availabilityLoading || submitting} onClick={() => refreshAvailability.current()}><RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Actualiser</Button>
               </div>
             </div>
 
             <div className="bg-[#f9f4ed] p-4 sm:p-6">
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e8dbca] bg-white/85 px-4 py-3 text-xs"><span className="flex items-center gap-2 font-semibold"><span className="h-2.5 w-2.5 rounded-full bg-[#719875]" /> {loading ? "Recherche des disponibilités…" : `${capacityFree} table${capacityFree > 1 ? "s" : ""} disponible${capacityFree > 1 ? "s" : ""} pour ${people} personne${people > 1 ? "s" : ""}`}</span><span className="text-[#998173]">Créneau de 90 minutes · confirmation par le gérant</span></div>
-              {error && <p role="alert" className="mb-4 rounded-xl border border-[#edc9c2] bg-[#fff0ed] p-3 text-sm text-[#a44538]">{error}</p>}
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e8dbca] bg-white/85 px-4 py-3 text-xs"><span className="flex items-center gap-2 font-semibold"><span className="h-2.5 w-2.5 rounded-full bg-[#719875]" /> {availabilityLoading ? "Recherche des disponibilités…" : `${capacityFree} table${capacityFree > 1 ? "s" : ""} disponible${capacityFree > 1 ? "s" : ""} pour ${people} personne${people > 1 ? "s" : ""}`}</span><span className="text-[#998173]">Créneau de 90 minutes · confirmation par le gérant</span></div>
+              {availabilityError && <p role="alert" className="mb-4 rounded-xl border border-[#edc9c2] bg-[#fff0ed] p-3 text-sm text-[#a44538]">{availabilityError}</p>}
 
               <div className="space-y-5">
                 {zoneOptions.filter((item) => zone === "Toutes" || item.name === zone).map((item) => {
@@ -281,9 +382,9 @@ function ReservationPage() {
                     {items.length > 0 ? (
                       <>
                         {items.every(t => t.layoutX != null && t.layoutY != null) && <div className="relative hidden min-h-[420px] rounded-2xl border border-dashed border-[#d9c6b0] bg-[radial-gradient(#e8d8c8_1px,transparent_1px)] [background-size:24px_24px] sm:block" aria-label={`Plan de ${item.name}`}>
-                          {items.map(table => <div key={table.id} className="absolute w-[180px] -translate-x-1/2 -translate-y-1/2" style={{left: `${Math.min(85,Math.max(15,table.layoutX ?? 50))}%`, top: `${Math.min(78,Math.max(22,table.layoutY ?? 50))}%`}}><FloorTable table={table} selected={selectedId === table.id} isFree={availableIds.has(table.id)} isLoading={loading || !!error} onSelect={setSelectedId}/></div>)}
+                          {items.map(table => <div key={table.id} className="absolute w-[180px] -translate-x-1/2 -translate-y-1/2" style={{left: `${Math.min(85,Math.max(15,table.layoutX ?? 50))}%`, top: `${Math.min(78,Math.max(22,table.layoutY ?? 50))}%`}}><FloorTable table={table} selected={selectedId === table.id} isFree={availableIds.has(table.id)} isLoading={availabilityLoading || submitting || !!availabilityError} onSelect={(id) => { setSelectedId(id); setSubmitError(null); }}/></div>)}
                         </div>}
-                        <div className={`${items.every(t => t.layoutX != null && t.layoutY != null) ? 'grid sm:hidden' : 'grid'} grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4`}>{items.map(table => <FloorTable key={table.id} table={table} selected={selectedId === table.id} isFree={availableIds.has(table.id)} isLoading={loading || !!error} onSelect={setSelectedId}/>)}</div>
+                        <div className={`${items.every(t => t.layoutX != null && t.layoutY != null) ? 'grid sm:hidden' : 'grid'} grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4`}>{items.map(table => <FloorTable key={table.id} table={table} selected={selectedId === table.id} isFree={availableIds.has(table.id)} isLoading={availabilityLoading || submitting || !!availabilityError} onSelect={(id) => { setSelectedId(id); setSubmitError(null); }}/>)}</div>
                       </>
                     ) : <p className="rounded-xl border border-dashed border-[#ddccbb] p-8 text-center text-sm text-[#917d70]">Aucune table configurée dans cette zone.</p>}
                     {item.name === "Terrasse" && <div className="mt-4 flex items-center justify-between border-t border-[#dce5d2] pt-3 text-[11px] text-[#77916d]"><span className="flex items-center gap-1"><Leaf className="h-3.5 w-3.5" /> Espace extérieur</span><span>Plantes & lumière naturelle</span></div>}
@@ -297,16 +398,18 @@ function ReservationPage() {
 
           <aside className="overflow-hidden rounded-[28px] border border-[#e8d9cb] bg-white shadow-[0_18px_50px_rgba(75,44,28,0.07)] xl:sticky xl:top-24" aria-label="Formulaire de réservation">
             <div className="bg-[#37241b] px-6 py-6 text-white"><div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.15em] text-[#d5a776]"><Coffee className="h-4 w-4" /> Votre réservation</div><h2 className="font-display text-2xl">Votre place vous attend</h2><p className="mt-2 text-sm leading-5 text-[#ccb8aa]">Choisissez une table sur le plan pour continuer.</p></div>
-            <form onSubmit={submit} className="space-y-4 p-5 sm:p-6">
+            <form onSubmit={submit} onInvalid={(event) => { const field = event.target as HTMLInputElement; setSubmitError(field.validationMessage || "Vérifiez les informations du formulaire."); }} className="space-y-4 p-5 sm:p-6">
               <div className={`rounded-2xl border p-4 ${selected ? "border-[#d8b28b] bg-[#fff7eb]" : "border-dashed border-[#e3d5c6] bg-[#faf7f2]"}`}>
                 {selected ? <div className="flex items-center justify-between gap-3"><div><span className="text-[11px] font-semibold uppercase tracking-widest text-[#9f754e]">Table sélectionnée</span><p className="mt-1 font-display text-2xl font-semibold">Table T{selected.tableNumber}</p><p className="mt-1 flex items-center gap-1 text-xs text-[#826c59]"><MapPin className="h-3.5 w-3.5" /> {selected.zone} <Users className="ml-2 h-3.5 w-3.5" /> {selected.capacity} places</p></div><span className="rounded-xl bg-[#dfead9] p-2 text-[#567651]"><Check className="h-5 w-5" /></span></div> : <div className="flex items-center gap-3"><MapPin className="h-7 w-7 text-[#c4aa94]" /><div><p className="text-sm font-semibold">Aucune table choisie</p><p className="text-xs text-[#938175]">Cliquez sur une table verte du plan.</p></div></div>}
               </div>
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#faf6f0] p-3 text-xs"><div><p className="text-[#988274]">Date</p><p className="mt-1 font-semibold">{date ? new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "—"}</p></div><div><p className="text-[#988274]">Horaire</p><p className="mt-1 font-semibold">{time} · {people} pers.</p></div></div>
-              <div><Label htmlFor="customer-name" className="mb-1.5 block text-xs">Nom complet</Label><Input id="customer-name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Votre nom" value={name} onChange={(e) => setName(e.target.value)} /></div>
-              <div><Label htmlFor="customer-email" className="mb-1.5 block text-xs">Adresse e-mail</Label><Input id="customer-email" required type="email" autoComplete="email" placeholder="vous@exemple.com" value={email} onChange={(e) => {setEmail(e.target.value);setEmailProof("");setEmailCode("");setEmailMessage("");}} disabled={emailBusy} /></div>
-              {role !== "client" && <><div><Label htmlFor="customer-phone" className="mb-1.5 block text-xs">Téléphone</Label><Input id="customer-phone" required type="tel" autoComplete="tel" maxLength={30} placeholder="+216 XX XXX XXX" value={phone} onChange={e=>setPhone(e.target.value)} /></div>{emailRequired && <div className="space-y-2"><Button type="button" variant="outline" className="w-full" disabled={emailBusy || !email} onClick={()=>void verifyEmail(true)}>Envoyer un code par e-mail</Button><Input aria-label="Code e-mail" inputMode="numeric" maxLength={6} value={emailCode} onChange={e=>setEmailCode(e.target.value)} placeholder="Code à 6 chiffres"/><Button type="button" variant="outline" className="w-full" disabled={emailBusy || !/^\d{6}$/.test(emailCode)} onClick={()=>void verifyEmail(false)}>Vérifier le code</Button></div>}{emailMessage && <p role="status" className="text-xs">{emailMessage}</p>}</>}
-              <Button type="submit" disabled={(role !== "client" && (emailRequired===null || (emailRequired && !emailProof) || !phone.trim())) || !selected || !availableIds.has(selected.id) || loading || submitting || !!error} className="h-12 w-full rounded-xl bg-[#493022] text-white hover:bg-[#65422d]">{submitting ? "Enregistrement…" : "Confirmer ma demande"}<ArrowRight className="ml-2 h-4 w-4" /></Button>
-              <p className="text-center text-[11px] leading-5 text-[#927f72]">La réservation est enregistrée en attente de validation du gérant.</p>
+              <div><Label htmlFor="customer-name" className="mb-1.5 block text-xs">Nom complet</Label><Input id="customer-name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Votre nom et prénom" value={name} disabled={submitting} onChange={(e) => { setName(e.target.value); setSubmitError(null); }} /></div>
+              <div><Label htmlFor="customer-email" className="mb-1.5 block text-xs">Adresse e-mail</Label><Input id="customer-email" required type="email" autoComplete="email" placeholder="vous@exemple.com" value={reservationEmail} onChange={(e) => {setEmail(e.target.value);setEmailProof("");setEmailCode("");setEmailMessage("");setSubmitError(null);}} disabled={emailBusy || submitting || role === "client"} /></div>
+              {role !== "client" && <><div><Label htmlFor="customer-phone" className="mb-1.5 block text-xs">Téléphone</Label><Input id="customer-phone" required type="tel" autoComplete="tel" maxLength={30} placeholder="+216 XX XXX XXX" value={phone} disabled={submitting} onChange={e=>{setPhone(e.target.value);setSubmitError(null);}} /></div>{emailRequired && <div className="space-y-2"><Button type="button" variant="outline" className="w-full" disabled={emailBusy || submitting || !email} onClick={()=>void verifyEmail(true)}>Envoyer un code par e-mail</Button><Input aria-label="Code e-mail" inputMode="numeric" maxLength={6} value={emailCode} disabled={emailBusy || submitting} onChange={e=>setEmailCode(e.target.value)} placeholder="Code à 6 chiffres"/><Button type="button" variant="outline" className="w-full" disabled={emailBusy || submitting || !!emailProof || !/^\d{6}$/.test(emailCode)} onClick={()=>void verifyEmail(false)}>Vérifier le code</Button></div>}{emailMessage && <p role="status" className="text-xs">{emailMessage}</p>}</>}
+              {submitError && <p role="alert" className="rounded-xl border border-[#edc9c2] bg-[#fff0ed] p-3 text-sm text-[#a44538]">{submitError}</p>}
+              <p id="reservation-submit-status" role="status" className="text-xs text-[#826c59]">{blockedReason ?? "Vous pouvez confirmer votre demande."}</p>
+              <Button type="submit" disabled={!!blockedReason} aria-describedby="reservation-submit-status" className="h-12 w-full rounded-xl bg-[#493022] text-white hover:bg-[#65422d]">{submitting ? "Enregistrement…" : "Confirmer ma demande"}<ArrowRight className="ml-2 h-4 w-4" /></Button>
+              <p className="text-center text-[11px] leading-5 text-[#927f72]">Après confirmation, votre demande sera transmise au gérant.</p>
               {role !== "client" && <p className="border-t border-[#eee3d9] pt-3 text-center text-xs text-[#847267]"><Link to="/connexion" className="font-semibold text-[#85532f] underline">Connectez-vous</Link> pour retrouver facilement vos réservations.</p>}
             </form>
           </aside>

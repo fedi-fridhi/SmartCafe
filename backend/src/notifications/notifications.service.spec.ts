@@ -1,35 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { NotFoundException } from '@nestjs/common';
 import { NotificationsService } from './notifications.service.js';
-
-describe('NotificationsService', () => {
-  it('separates manager, barista, and client unread counts', async () => {
-    const repo = {
-      count: async () => 3,
-      countBy: async (where: any) => {
-        if (where.recipientUserId === 42) return 2;
-        if (where.recipientRole === 'barista') return 4;
-        return 0;
-      },
-    };
-    const svc = new NotificationsService(repo as any);
-    expect(await svc.unreadCount(null)).toEqual({ count: 3 });
-    expect(await svc.unreadCount(null, 'barista')).toEqual({ count: 4 });
-    expect(await svc.unreadCount(42)).toEqual({ count: 2 });
-  });
-
-  it('marks barista notifications as read without touching manager notifications', async () => {
-    const updates: any[] = [];
-    const repo = {
-      update: async (criteria: any, partial: any) => {
-        updates.push({ criteria, partial });
-        return { affected: 2 };
-      },
-      findOne: async () => null,
-    };
-    const svc = new NotificationsService(repo as any);
-    expect(await svc.markAllRead(null, 'barista')).toEqual({ updated: 2 });
-    expect(updates[0].criteria.recipientRole).toBe('barista');
-    await expect(svc.markRead(999, null, 'barista')).rejects.toThrow(NotFoundException);
-  });
+describe('NotificationsService individual state',()=>{
+ it('queries only the recipient and role with individual read/delete state',async()=>{const calls:any[]=[];const svc=new NotificationsService({query:async(sql:string,args:any[])=>{calls.push({sql,args});return sql.includes('COUNT(*)')?[{n:2}]:[];}} as any);expect(await svc.countFor(42,'barista')).toEqual({count:2});expect(calls[0].args).toEqual([42,42,'barista']);expect(calls[0].sql).toContain('s.deleted_at IS NULL');});
+ it('writes only per-user state, not the source notification',async()=>{const calls:any[]=[];const svc=new NotificationsService({query:async(sql:string,args:any[])=>{calls.push({sql,args});return {affectedRows:1};}} as any);expect(await svc.changeFor(42,'serveur','delete',3)).toEqual({updated:1});expect(calls[0].args).toEqual([42,42,42,'serveur',3]);expect(calls[0].sql).toContain('INSERT INTO notification_user_state');});
 });

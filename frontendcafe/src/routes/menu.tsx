@@ -1,9 +1,12 @@
+import { useGuestNotifications } from "@/lib/guest-notifications";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { Minus, Plus, ShoppingBag, ArrowUpRight, Search, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Minus, Plus, ShoppingBag, ArrowUpRight, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ApprovalStatusCard, useMyApprovals } from "@/components/shared/OrderApprovals";
+import { useNotificationFocus } from "@/lib/notification-navigation";
 import { ProductCard } from "@/components/menu/ProductCard";
 import { formatPrice, orderTotal, useStore } from "@/lib/store";
 import { api, type DrinkOption } from "@/services/api";
@@ -22,7 +25,14 @@ export const Route = createFileRoute("/menu")({
 });
 
 function MenuPage() {
+  const notifications=useGuestNotifications();
   const { products, productsLoading, productsError, cart, addToCart, removeFromCart, clearCart, setOrders, tables, user, reloadProducts } = useStore();
+  const myApprovals=useMyApprovals(user?.role==='client');
+  useNotificationFocus('/menu');
+  const approval=user?.role==='client'?myApprovals.rows[0]:notifications.approval;
+  const pendingApproval=approval?.status==='pending'||approval?.status==='authorized';
+  const observed=useRef<{id:number;status:string}|null>(null);
+  useEffect(()=>{if(approval){if(observed.current?.id===approval.id&&['pending','authorized'].includes(observed.current.status)&&approval.status==='approved'){clearCart();reloadProducts();setOptions({});setGuestName('');}observed.current={id:approval.id,status:approval.status};}},[approval?.id,approval?.status]);
   const [selectedTable, setSelectedTable] = useState("");
   const [options, setOptions] = useState<Record<string, DrinkOption>>({});
   const surcharges: Record<DrinkOption, number> = { standard: 0, lait_avoine: 0.8, caramel: 0.7, chocolat: 0.9 };
@@ -34,32 +44,74 @@ function MenuPage() {
   const [guestTracking, setGuestTracking] = useState<{ reference: string; trackingToken: string; guestName: string } | null>(null);
   const [guestName, setGuestName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [paired,setPaired]=useState(false);
+  const [guestEmail,setGuestEmail]=useState('');
+  const [emailCode,setEmailCode]=useState('');
+  const [codeSent,setCodeSent]=useState(false);
+  const [accessBusy,setAccessBusy]=useState(false);
+  const [accessError,setAccessError]=useState('');
+  const accessLock=useRef(false);
+  const [presence,setPresence]=useState<{secret:string;status:string}|null>(null);
+  const presenceSecret=useRef('');
+  function resetPresence(){presenceSecret.current='';setPresence(null);setCodeSent(false);setEmailCode('');setAccessError('');}
+  async function requestPresence(){
+    if(accessLock.current||!selectedTable)return;
+    accessLock.current=true;setAccessBusy(true);setAccessError('');
+    try{const secret=presenceSecret.current||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');presenceSecret.current=secret;const r=await api.requestPresence(Number(selectedTable),user?.email??guestEmail.trim(),user?.name??guestName.trim(),secret);if(presenceSecret.current===secret)setPresence({secret,status:r.status});}
+    catch(e){setAccessError(e instanceof Error?e.message:'Demande indisponible.');}finally{accessLock.current=false;setAccessBusy(false);}
+  }
+  useEffect(()=>{if(!presence||presence.status!=='pending')return;let active=true;const secret=presence.secret;async function check(){try{const r=await api.presenceStatus(secret);if(active&&presenceSecret.current===secret)setPresence({secret,status:r.status});}catch{/* retry, never approve locally */}}const timer=window.setInterval(()=>void check(),2500);void check();return()=>{active=false;window.clearInterval(timer);};},[presence?.secret,presence?.status]);
+  useEffect(()=>{if(presence?.status==='approved'&&!paired&&!codeSent)void authorizeAccess(user?.role==='client'?'client':'request');},[presence?.secret,presence?.status]);
+
+  useEffect(()=>{let active=true;setPaired(false);setSelectedTable('');resetPresence();setGuestEmail('');setCodeSent(false);setEmailCode('');setAccessError('');void api.currentTable().then(result=>{if(active&&result.tableId){setSelectedTable(String(result.tableId));setPaired(true);}}).catch(()=>{});return()=>{active=false;};},[user?.id]);
+  async function authorizeAccess(action:'request'|'verify'|'client'){
+    if(accessLock.current||!selectedTable)return;
+    accessLock.current=true;setAccessBusy(true);setAccessError('');
+    try{
+      if(action==='request'){await api.requestTableEmail(Number(selectedTable),guestEmail.trim());setCodeSent(true);setEmailCode('');toast.success('Code envoyé à votre adresse e-mail.');}
+      else {const result=action==='client'?await api.activateClientTable(Number(selectedTable)):await api.verifyTableEmail(Number(selectedTable),guestEmail.trim(),emailCode);setSelectedTable(String(result.tableId));setPaired(true);setEmailCode('');setCodeSent(false);toast.success('Table autorisée. Vous pouvez commander.');}
+    }catch(e){setAccessError(e instanceof Error?e.message:'Vérification indisponible.');}
+    finally{accessLock.current=false;setAccessBusy(false);}
+  }
+  const lock=useRef(false);
+  const request=useRef<{payload:string;key:string}|null>(null);
 
   async function checkout() {
     if (!selectedTable) return;
-    if (submitting) return;
+    if (lock.current || pendingApproval) return;
+    if(!paired){toast.error('Vérifiez votre autorisation de table.');return;}
     if (!user && guestName.trim().length < 2) { toast.error('Indiquez votre nom pour suivre votre commande.'); return; }
     if (user && user.role !== "client") { toast.error("Pour commander, utilisez un compte client ou déconnectez-vous."); return; }
-    setSubmitting(true);
+    lock.current=true;setSubmitting(true);
     try {
-      const created = user?.role === "client" ? await api.createOrder({ tableId: Number(selectedTable), items: cart.map((item) => ({ productId: item.productId, quantity: item.qty, option: options[item.productId] ?? "standard" })) }) : await api.createGuestOrder({ guestName: guestName.trim(), tableId: Number(selectedTable), items: cart.map(item => ({ productId: item.productId, quantity: item.qty, option: options[item.productId] ?? "standard" })) });
+      const base={tableId:Number(selectedTable),items:cart.map(item=>({productId:item.productId,quantity:item.qty,option:options[item.productId]??'standard'}))};
+      const payload=JSON.stringify({...base,guestName:user?null:guestName.trim()});
+      if(request.current?.payload!==payload){const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]!&15)|64;bytes[8]=(bytes[8]!&63)|128;const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');request.current={payload,key:h.replace(/^(........)(....)(....)(....)(............)$/,'$1-$2-$3-$4-$5')};}
+      const data={...base,requestKey:request.current.key};
+      const created=user?.role==='client'?await api.createOrder(data):await api.createGuestOrder({...data,guestName:guestName.trim()});
+      request.current=null;
+      if('approval' in created){
+        setLastOrder(null);setGuestTracking(null);
+        if(user?.role==='client'){myApprovals.setRows(old=>[created.approval,...old.filter(r=>r.id!==created.approval.id)]);void myApprovals.refresh();}else notifications.trackApproval(created.approval);
+        toast.info('Demande de validation enregistrée.');return;
+      }
+      if(!user&&notifications.approval?.status!=='pending')notifications.trackApproval(null);
       if ("trackingToken" in created && typeof created.trackingToken === "string") {
         const tracking = { reference: created.reference, trackingToken: created.trackingToken, guestName: guestName.trim() };
         setGuestTracking(tracking);
-        try { sessionStorage.setItem("smartcafe_guest_order", JSON.stringify(tracking)); } catch { /* Offer manual copy below. */ }
+        notifications.trackOrder({guestName:tracking.guestName,trackingToken:tracking.trackingToken});
+
       } else { setGuestTracking(null); }
       setOrders((all) => [{ id: String(created.id), tableId: String(created.tableId), clientName: `Table ${created.tableId}`, items: created.items.map((item) => ({ productId: item.productId, qty: item.quantity })), status: created.status, createdAt: new Date(created.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) }, ...all]);
-      clearCart(); setOptions({}); setGuestName(''); reloadProducts(); setSelectedTable(""); setLastOrder(created.reference); toast.success(`Commande ${created.reference} enregistrée.`);
+      clearCart(); setOptions({}); setGuestName(''); reloadProducts(); setLastOrder(created.reference); toast.success(`Commande ${created.reference} enregistrée.`);
     } catch (reason) { toast.error(reason instanceof Error ? reason.message : "Commande impossible."); }
-    finally { setSubmitting(false); }
+    finally { lock.current=false;setSubmitting(false); }
   }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <section className="relative mb-8 overflow-hidden rounded-[2rem] bg-gradient-to-r from-[#211711] via-[#4d3022] to-[#84634a] p-7 text-white shadow-xl sm:p-11">
-        <div className="absolute -right-10 -top-12 h-48 w-48 rounded-full bg-[#d5a478]/15 blur-2xl" aria-hidden="true"/>
+      <section className="relative mb-8 overflow-hidden rounded-[2rem] bg-[#4d3022] p-7 text-white shadow-sm sm:p-11">
         <div className="relative max-w-2xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold tracking-wider"><Sparkles className="h-3.5 w-3.5"/> CARTE SMARTCAFÉ</span>
           <h1 className="mt-5 font-serif text-5xl font-semibold sm:text-6xl">À chaque envie, son café.</h1>
           <p className="mt-3 max-w-lg text-sm leading-7 text-[#eeddd0] sm:text-base">Cafés de spécialité, boissons fraîches et pâtisseries. Commandez à votre table, avec ou sans compte.</p>
         </div>
@@ -78,34 +130,37 @@ function MenuPage() {
           {productsLoading && <p className="text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">Nous préparons la carte…</p>}
           {productsError && <p className="text-sm text-destructive sm:col-span-2 xl:col-span-3">Le menu est momentanément indisponible. Veuillez actualiser la page dans quelques instants.</p>}
           {!productsLoading && !productsError && list.length === 0 && <p className="rounded-2xl border border-dashed bg-card p-6 text-sm text-muted-foreground">Aucun produit trouvé. Essayez une autre recherche.</p>}
-          {!productsLoading && !productsError && list.map((p) => <ProductCard key={p.id} product={p} />)}
+          {!productsLoading && !productsError && list.map((p) => <ProductCard key={p.id} product={p} locked={pendingApproval||submitting} />)}
         </div>
         <aside className="h-fit rounded-[1.75rem] border border-primary/10 bg-card p-6 shadow-lg lg:sticky lg:top-24">
           <h2 className="flex items-center gap-2 text-2xl font-semibold"><ShoppingBag className="h-5 w-5 text-accent" /> Panier</h2>
           {cart.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Votre panier est vide.</p> : (
             <ul className="mt-4 space-y-3">
               {cart.map((l) => {
-                const p = products.find((x) => x.id === l.productId)!;
+                const p = products.find((x) => x.id === l.productId);
+                if(!p)return null;
                 return (
                   <li key={l.productId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-b pb-3 text-sm">
                     <span className="flex-1">{p.name}</span>
                     <div className="flex items-center gap-2">
-                      <button aria-label="Retirer" onClick={() => removeFromCart(p.id)} className="rounded-full border p-1"><Minus className="h-3 w-3" /></button>
+                      <button disabled={pendingApproval||submitting} aria-label="Retirer" onClick={() => removeFromCart(p.id)} className="rounded-full border p-1"><Minus className="h-3 w-3" /></button>
                       <span className="w-4 text-center">{l.qty}</span>
-                      <button aria-label="Ajouter" onClick={() => addToCart(p.id)} className="rounded-full border p-1"><Plus className="h-3 w-3" /></button>
+                      <button disabled={pendingApproval||submitting} aria-label="Ajouter" onClick={() => addToCart(p.id)} className="rounded-full border p-1"><Plus className="h-3 w-3" /></button>
                     </div>
-                    {p.category !== 'patisseries' && <label className="mt-2 block w-full text-xs text-muted-foreground">Personnalisation<select aria-label={`Option pour ${p.name}`} className="mt-1 w-full rounded-lg border bg-background px-2 py-2 text-xs" value={options[p.id] ?? 'standard'} onChange={e => setOptions(current => ({ ...current, [p.id]: e.target.value as DrinkOption }))}><option value="standard">Standard · +0 DT</option><option value="lait_avoine">Lait d’avoine · +0,80 DT</option><option value="caramel">Caramel · +0,70 DT</option><option value="chocolat">Chocolat · +0,90 DT</option></select></label>}
+                    {p.category !== 'patisseries' && <label className="mt-2 block w-full text-xs text-muted-foreground">Personnalisation<select disabled={pendingApproval||submitting} aria-label={`Option pour ${p.name}`} className="mt-1 w-full rounded-lg border bg-background px-2 py-2 text-xs" value={options[p.id] ?? 'standard'} onChange={e => setOptions(current => ({ ...current, [p.id]: e.target.value as DrinkOption }))}><option value="standard">Standard · +0 DT</option><option value="lait_avoine">Lait d’avoine · +0,80 DT</option><option value="caramel">Caramel · +0,70 DT</option><option value="chocolat">Chocolat · +0,90 DT</option></select></label>}
                   </li>
                 );
               })}
             </ul>
           )}
           <div className="mt-5 flex justify-between border-t pt-4 font-semibold"><span>Total</span><span>{formatPrice(total)}</span></div>
-          {!user && <label className="mt-4 block text-sm font-medium">Votre nom complet<Input className="mt-1" placeholder="Ex. Amine" value={guestName} maxLength={100} onChange={e => setGuestName(e.target.value)} required /></label>}
-          <label className="mt-4 block text-sm font-medium">Votre table<select className="mt-1 w-full rounded-md border bg-background px-3 py-2" value={selectedTable} onChange={(event) => setSelectedTable(event.target.value)}><option value="">Sélectionner votre table</option>{[...new Set(tables.map(table => table.zone))].map((zone) => <optgroup key={zone} label={zone}>{tables.filter((table) => table.zone === zone && table.status !== "indisponible" && table.status !== "en_nettoyage" && (!table.cleanliness || table.cleanliness === "propre")).map((table) => <option key={table.id} value={table.id}>Table T{table.number}</option>)}</optgroup>)}</select></label>
-          <Button className="mt-4 w-full" disabled={!cart.length || !selectedTable || (!user && guestName.trim().length < 2) || submitting || (!!user && user.role !== "client")} onClick={() => void checkout()}>{submitting ? "Enregistrement…" : "Commander"}</Button>
+          {!user && <label className="mt-4 block text-sm font-medium">Votre nom complet<Input className="mt-1" placeholder="Ex. Amine" disabled={pendingApproval||submitting||accessBusy||presence?.status==='pending'} value={guestName} maxLength={100} onChange={e => setGuestName(e.target.value)} required /></label>}
+          {paired ? <div className="mt-4 rounded-xl border border-primary/20 p-3 text-sm"><p className="font-medium">Table {tables.find(t=>t.id===selectedTable)?.number??selectedTable} — autorisée</p><Button size="sm" variant="ghost" disabled={pendingApproval||submitting} onClick={()=>{setPaired(false);setSelectedTable('');resetPresence();}}>Changer de table</Button></div> : (!user||user.role==='client') && <div className="mt-4 space-y-3 rounded-xl border p-3 text-sm"><label className="block font-medium">Votre table<select aria-label="Votre table" className="mt-1 w-full rounded-lg border bg-background p-2" value={selectedTable} disabled={accessBusy||pendingApproval} onChange={e=>{setSelectedTable(e.target.value);resetPresence();}}><option value="">Sélectionner une table</option>{tables.filter(t=>(t.status==='libre'||t.status==='occupee')&&t.cleanliness==='propre').map(t=><option key={t.id} value={t.id}>Table {t.number} · {t.zone}{t.status==='occupee'?' (occupée — accord requis)':''}</option>)}</select></label><p className="text-xs text-muted-foreground">Le serveur ou le gérant confirme votre présence, sans ressaisir votre adresse.</p>{user?.role==='client'?<Button className="w-full" variant="outline" disabled={!selectedTable||accessBusy||['pending','refused','expired'].includes(presence?.status??'')} onClick={()=>void (presence?.status==='approved'?authorizeAccess('client'):requestPresence())}>{presence?.status==='approved'?'Activer ma table':'Demander l’accès'}</Button>:<><label className="block font-medium">Votre e-mail<Input type="email" autoComplete="email" value={guestEmail} maxLength={255} disabled={accessBusy} onChange={e=>{setGuestEmail(e.target.value);resetPresence();}} placeholder="vous@exemple.com"/></label><Button className="w-full" variant="outline" disabled={!selectedTable||!/^\S+@\S+\.\S+$/.test(guestEmail.trim())||accessBusy||guestName.trim().length<2||['pending','refused','expired'].includes(presence?.status??'')} onClick={()=>void (presence?.status==='approved'?authorizeAccess('request'):requestPresence())}>{codeSent?'Renvoyer le code':presence?.status==='approved'?'Recevoir le code par e-mail':'Demander un code par e-mail'}</Button>{codeSent&&<><label className="block font-medium">Code e-mail (6 chiffres)<Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={emailCode} disabled={accessBusy} onChange={e=>setEmailCode(e.target.value.replace(/\D/g,''))}/></label><Button className="w-full" disabled={emailCode.length!==6||accessBusy} onClick={()=>void authorizeAccess('verify')}>Vérifier mon e-mail</Button></>}<p className="text-xs text-muted-foreground">Vous avez déjà un compte ? <Link to="/connexion" className="underline font-semibold">Connectez-vous</Link>.</p></>}{presence?.status==='pending'&&<p role="status">Demande envoyée. Le serveur ou le gérant doit confirmer votre présence.</p>}{presence?.status==='approved'&&!paired&&<p role="status">Présence confirmée.</p>}{(presence?.status==='refused'||presence?.status==='expired')&&<div><p role="status">Demande {presence.status==='refused'?'refusée':'expirée'}.</p><Button variant="ghost" onClick={resetPresence}>Nouvelle demande</Button></div>}{accessError&&<p role="alert" className="text-sm text-destructive">{accessError}</p>}</div>}
+          <Button className="mt-4 w-full" disabled={pendingApproval||!paired||!cart.length || !selectedTable || (!user && guestName.trim().length < 2) || submitting || (!!user && user.role !== "client")} onClick={() => void checkout()}>{submitting ? "Enregistrement…" : "Commander"}</Button>
           {!user && <p className="mt-3 text-xs text-muted-foreground">Commande sans compte disponible. Conservez votre code de suivi ; les points fidélité sont réservés aux clients connectés.</p>}
-          {lastOrder && <div role="status" className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="font-semibold">Commande {lastOrder} confirmée</p>{guestTracking ? <><p className="mt-2 text-xs">Code privé court : <strong className="rounded bg-white px-2 py-1 font-mono text-base tracking-widest text-primary">{guestTracking.trackingToken}</strong></p><Button size="sm" variant="outline" className="mt-2" onClick={() => navigator.clipboard.writeText(`Nom : ${guestTracking.guestName}\nRéférence : ${guestTracking.reference}\nCode : ${guestTracking.trackingToken}`)}>Copier mon code</Button><Link to="/suivi" className="mt-2 flex items-center gap-1 font-semibold text-primary underline">Suivre sans compte <ArrowUpRight className="h-4 w-4"/></Link></> : <Link to="/client" className="mt-1 inline-block font-semibold text-primary underline">Suivre ma commande →</Link>}</div>}
+          {approval&&<div className="mt-3"><ApprovalStatusCard row={approval}/></div>}
+          {myApprovals.error&&<p role="alert" className="text-sm">{myApprovals.error}</p>}
+          {lastOrder && <div role="status" className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><p className="font-semibold">Commande {lastOrder} confirmée</p>{guestTracking ? <><p className="mt-2 text-xs">Code privé : <strong className="rounded bg-white px-2 py-1 font-mono text-base tracking-widest text-primary">{guestTracking.trackingToken}</strong></p><Button size="sm" variant="outline" className="mt-2" onClick={() => navigator.clipboard.writeText(`Nom : ${guestTracking.guestName}\nRéférence : ${guestTracking.reference}\nCode : ${guestTracking.trackingToken}`)}>Copier mon code</Button><Link to="/suivi" className="mt-2 flex items-center gap-1 font-semibold text-primary underline">Suivre sans compte <ArrowUpRight className="h-4 w-4"/></Link></> : <Link to="/client" className="mt-1 inline-block font-semibold text-primary underline">Suivre ma commande →</Link>}</div>}
           <p className="mt-2 text-xs text-muted-foreground">Les prix sont vérifiés à la commande. Gardez votre code personnel pour retrouver votre suivi.</p>
         </aside>
       </div>

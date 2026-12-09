@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import { Repository } from 'typeorm';
 import { EmailVerificationService } from './email-verification.service.js';
+import { isRevoked } from './session-revocation.js';
 import { UserEntity } from '../users/user.entity.js';
 import type { JwtPayload } from './jwt-cookie.guard.js';
 
@@ -23,6 +24,7 @@ export class OptionalJwtCookieGuard implements CanActivate {
 
     try {
       const payload = this.jwtService.verify<JwtPayload>(token);
+      if(await isRevoked(this.userRepo.manager,token))return true;
       const user = await this.userRepo.findOneBy({ id: payload.sub });
       if (user?.active && user.email === payload.email && await this.verification.isVerified(user)) (req as any).user = user;
     } catch {

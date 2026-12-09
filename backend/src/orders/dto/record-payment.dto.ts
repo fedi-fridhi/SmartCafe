@@ -9,6 +9,9 @@ export class RecordPaymentDto {
   @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(999999)
   tip?: number;
 
+  @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(999999.99)
+  cashReceived?:number;
+
   /** Clé unique d'une tentative d'encaissement : une reprise réseau ne crée pas de deuxième reçu. */
   @IsString() @Matches(/^[a-f0-9-]{36}$/i)
   requestKey: string;

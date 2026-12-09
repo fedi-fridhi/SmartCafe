@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { NotificationEntity } from '../notifications/notification.entity.js';
 import { TableEntity } from './table.entity.js';
 import type { CreateTableDto } from './dto/create-table.dto.js';
 import type { UpdateTableDto } from './dto/update-table.dto.js';
@@ -91,6 +92,11 @@ export class TablesService {
         SELECT ?, COALESCE(occupied_since, UTC_TIMESTAMP(3)), UTC_TIMESTAMP(3),
         GREATEST(1, TIMESTAMPDIFF(MINUTE, COALESCE(occupied_since, UTC_TIMESTAMP(3)), UTC_TIMESTAMP(3)))
         FROM cafe_tables WHERE id=?`, [id, id]);
+      await manager.insert(NotificationEntity,{eventKey:`server.departure.${id}.${table.occupiedSince?.getTime()??Date.now()}`,kind:'table_departure',title:'Table à nettoyer',message:`Table ${table.tableNumber} : départ confirmé.`,resourceId:id,recipientRole:'serveur',recipientUserId:null,readAt:null});
+      await manager.query("UPDATE notifications SET read_at=COALESCE(read_at,UTC_TIMESTAMP()) WHERE event_key LIKE ? AND read_at IS NULL",[`consumption.${id}.%`]);
+      await manager.query('DELETE FROM table_order_access WHERE table_id=?',[id]);
+      await manager.query('DELETE FROM table_email_access WHERE table_id=?',[id]);
+      await manager.query("UPDATE table_access_requests SET status='expired' WHERE table_id=? AND status IN ('pending','approved')",[id]);
       table.status = 'libre';
       table.cleanliness = 'a_nettoyer';
       table.occupiedSince = null;
@@ -117,13 +123,15 @@ export class TablesService {
     if (!status || !['libre', 'occupee'].includes(status)) {
       throw new ConflictException('État opérationnel invalide');
     }
-    const table = await this.repo.findOneBy({ id });
-    if (!table) throw new NotFoundException(`Table ${id} introuvable`);
-    if (table.status === 'indisponible') throw new ConflictException('Cette table est désactivée');
-    if (status === 'occupee' && table.cleanliness !== 'propre') throw new ConflictException('Nettoyez la table avant d’accueillir un client');
-    if (table.status === 'occupee' && status === 'libre') throw new ConflictException('Utilisez la procédure de départ pour marquer la table à nettoyer');
-    table.status = status;
-    if (status === 'occupee' && !table.occupiedSince) table.occupiedSince = new Date();
-    return this.repo.save(table);
+    return this.repo.manager.transaction(async manager => {
+      const table = await manager.findOne(TableEntity,{where:{id},lock:{mode:'pessimistic_write'}});
+      if (!table || table.archived) throw new NotFoundException(`Table ${id} introuvable`);
+      if (table.status === 'indisponible') throw new ConflictException('Cette table est désactivée');
+      if (status === 'occupee' && table.cleanliness !== 'propre') throw new ConflictException('Nettoyez la table avant d’accueillir un client');
+      if (table.status === 'occupee' && status === 'libre') throw new ConflictException('Utilisez la procédure de départ pour marquer la table à nettoyer');
+      table.status = status;
+      if (status === 'occupee' && !table.occupiedSince) { const [clock]=await manager.query('SELECT UTC_TIMESTAMP(3) AS nowUtc'); table.occupiedSince=clock.nowUtc; }
+      return manager.save(TableEntity,table);
+    });
   }
 }

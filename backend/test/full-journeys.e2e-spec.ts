@@ -46,8 +46,16 @@ describe('SmartCafé Full HTTP + MySQL End-to-End Journeys', () => {
     return cookies[0];
   }
 
+  async function installAndIssue(tableId:number,cookie:string,email:string,clientCookie:string) {
+    await request(app.getHttpServer()).patch(`/api/tables/${tableId}/status`).set('Cookie',cookie).send({status:'occupee'}).expect(200);
+    const pending=await request(app.getHttpServer()).post('/api/orders/table-access/presence').set('Cookie',clientCookie).send({tableId,email,name:'Test client',secret:randomBytes(32).toString('hex')}).expect(201);
+    await request(app.getHttpServer()).patch(`/api/orders/table-access/presence/${pending.body.id}`).set('Cookie',cookie).send({accept:true}).expect(200);
+    const r=await request(app.getHttpServer()).post('/api/orders/table-access/client').set('Cookie',clientCookie).send({tableId}).expect(201);
+    return String(r.headers['set-cookie'][0]).split(';')[0]!;
+  }
+
   beforeAll(async () => {
-    if (!['localhost', '127.0.0.1'].includes(process.env.DB_HOST ?? 'localhost')) {
+    if (process.env.DB_DATABASE !== 'smartcafe_e2e' || !['localhost', '127.0.0.1'].includes(process.env.DB_HOST ?? 'localhost')) {
       throw new Error('Base locale de test requise');
     }
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -72,6 +80,7 @@ describe('SmartCafé Full HTTP + MySQL End-to-End Journeys', () => {
           await db.query(`DELETE FROM complaints WHERE id IN (${createdComplaintIds.map(() => '?').join(',')})`, createdComplaintIds);
         }
         if (createdOrderIds.length) {
+          await db.query(`DELETE FROM order_submissions WHERE order_id IN (${createdOrderIds.map(() => '?').join(',')})`, createdOrderIds);
           await db.query(`DELETE FROM payment_records WHERE order_id IN (${createdOrderIds.map(() => '?').join(',')})`, createdOrderIds);
           await db.query(`DELETE FROM order_items WHERE order_id IN (${createdOrderIds.map(() => '?').join(',')})`, createdOrderIds);
           await db.query(`DELETE FROM orders WHERE id IN (${createdOrderIds.map(() => '?').join(',')})`, createdOrderIds);
@@ -80,6 +89,8 @@ describe('SmartCafé Full HTTP + MySQL End-to-End Journeys', () => {
           await db.query(`DELETE FROM reservations WHERE id IN (${createdReservationIds.map(() => '?').join(',')})`, createdReservationIds);
         }
         if (createdTableIds.length) {
+          await db.query(`DELETE FROM table_order_access WHERE table_id IN (${createdTableIds.map(() => '?').join(',')})`, createdTableIds);
+          await db.query(`DELETE FROM table_email_access WHERE table_id IN (${createdTableIds.map(() => '?').join(',')})`, createdTableIds);
           await db.query(`DELETE FROM table_occupancy_sessions WHERE table_id IN (${createdTableIds.map(() => '?').join(',')})`, createdTableIds);
           await db.query(`DELETE FROM cafe_tables WHERE id IN (${createdTableIds.map(() => '?').join(',')})`, createdTableIds);
         }
@@ -185,10 +196,11 @@ describe('SmartCafé Full HTTP + MySQL End-to-End Journeys', () => {
       .expect(200);
 
     // 4. Order -> Barista -> Serveur -> Departure blocked before payment -> CASH + Tip -> PDF -> Departure OK
+    const tableCode=await installAndIssue(tableId,serveurCookie,client.email,clientCookie);
     const orderRes = await request(app.getHttpServer())
       .post('/api/orders')
-      .set('Cookie', clientCookie)
-      .send({ tableId, items: [{ productId, quantity: 2 }] })
+      .set('Cookie', [clientCookie,tableCode])
+      .send({ tableId, requestKey:randomUUID(), items: [{ productId, quantity: 2 }] })
       .expect(201);
     const orderId = orderRes.body.id;
     createdOrderIds.push(orderId);
@@ -274,10 +286,11 @@ describe('SmartCafé Full HTTP + MySQL End-to-End Journeys', () => {
     const client2Cookie = await loginCookie(client2.email);
     const client2OrdersBefore = await request(app.getHttpServer()).get('/api/client/orders').set('Cookie', client2Cookie).expect(200);
     expect(client2OrdersBefore.body).toEqual([]);
+    const tableCode2=await installAndIssue(tableId,serveurCookie,client2.email,client2Cookie);
     const order2Res = await request(app.getHttpServer())
       .post('/api/orders')
-      .set('Cookie', client2Cookie)
-      .send({ tableId, items: [{ productId, quantity: 1 }] })
+      .set('Cookie', [client2Cookie,tableCode2])
+      .send({ tableId, requestKey:randomUUID(), items: [{ productId, quantity: 1 }] })
       .expect(201);
     createdOrderIds.push(order2Res.body.id);
     expect(Number(order2Res.body.total)).toBe(8);
@@ -312,9 +325,10 @@ describe('SmartCafé Full HTTP + MySQL End-to-End Journeys', () => {
     const otherTable = await db.query("INSERT INTO cafe_tables(table_number,capacity,zone) VALUES (?,2,'Test')",[tableNumber+100000000]);
     createdTableIds.push(otherTable.insertId);
     await db.query('UPDATE products SET stock_quantity=1 WHERE id=?',[productId]);
+    const otherCode=await installAndIssue(otherTable.insertId,serveurCookie,client2.email,client2Cookie);
     const attempts = await Promise.all([tableId,otherTable.insertId].map(id =>
-      request(app.getHttpServer()).post('/api/orders').set('Cookie',client2Cookie)
-        .send({tableId:id,items:[{productId,quantity:1}]})));
+      request(app.getHttpServer()).post('/api/orders').set('Cookie',[client2Cookie,id===tableId?tableCode2:otherCode])
+        .send({tableId:id,requestKey:randomUUID(),items:[{productId,quantity:1}]})));
     for (const attempt of attempts) if (attempt.status===201) createdOrderIds.push(attempt.body.id);
     expect(attempts.map(attempt=>attempt.status).sort()).toEqual([201,409]);
     const [inventory]=await db.query('SELECT stock_quantity FROM products WHERE id=?',[productId]);

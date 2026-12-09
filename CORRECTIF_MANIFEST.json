@@ -1,0 +1,1250 @@
+[
+  {
+    "path": "CLEANUP_REPORT.md",
+    "accepted": [
+      "110fb830b7c9f737b3e829a7e31b427f012005908e3adad7f9f650d2366905fd",
+      "2643e347bf25778814b17d6e636c8faa76f184b5d2fb8c99c7161f0d7b006a31",
+      "28da399ddc9ee3415b2e082a87548bc5faa1b979652ab799af14953cc5b1182d",
+      "4ed1b801b7c00a03479fdf00be5c9a831ea2114c48baf49275e2533655539652",
+      "679fd802b743dfcdd75d23ae56c7e0996f667fe59fa1de67e7fd35633969b543",
+      "6f3bd02cca390c2690aeb58638e5d5be0d6db3fe3601fb42ccbac2052b39d2b5",
+      "743bc3379d4c19a94fa158b2978403f3c39400cf512050bb9e05c797e48f1872",
+      "80c0fce9a083b8d81869bf9ea607aa6c5b3d70c23d162cbc5c763348352f2a5c",
+      "a9996e7bc308ef06ccbafe63a42b313e5dc716b1fe64f80dfc6dbfd8e686258d",
+      "f6df37e8dbbe9b213ddb3dbc0be9ae6cebcc6d2cf20cad926a054eea8b57387c"
+    ],
+    "allowMissing": false,
+    "final": "43ab7b7d4e52e8fda885db9d819905bfd0c7e079e0034495993bef54d1600b99"
+  },
+  {
+    "path": "HANDOVER.md",
+    "accepted": [
+      "00ee021515117ca15f22768a4f4d2f2a7865c41f7926510a722e2dddff253e02",
+      "01190a4b107917c81e06ceaeee1ad4a36774588c304ba82d4b1c36e97684d1ec",
+      "031ec186b1baff296f15bfd4d5048212323581a05e63b17239f848c26da98f0a",
+      "4eb4f4f6ff8780eae9bfdae49eb5b0d05a8381146ef013afdb2aef1c579ebf7d",
+      "6c718d2f61fb45c38266374b36ce5fc277f0caec3e6e0ec3679ed7671b403daa",
+      "71c849df5127e0ac2e0046c0ea13ba8eb0ee93dfa02347f91e7a3ef50dab03f8",
+      "875b472705f09eaf3ad4c70e7770b077faa1c1d15acab9902a41a1dcb2e87cf4",
+      "90d18f99311e385aa6847450cd33f32266918eb14ee090b6a8f7e47b783d98e2",
+      "9529a0f988308381ff5fa4ba192ec1bb43b941595835ff3262e7df5c6b951230",
+      "f0a00ecec7bee17a0f7b27d39c2721999307671006ef7f20e5642e8b9e5b3511"
+    ],
+    "allowMissing": false,
+    "final": "4654cab5ce9f05bc03746d615b5a78cfff8d9526063ad7919f80dfea42e3e861"
+  },
+  {
+    "path": "TEST_REPORT.md",
+    "accepted": [
+      "00389025ddf0fe61f4473cff1f8ffbdf74a39c45be5bf23a7e1030cb33e6c9e0",
+      "0f8953bac135ac270c93a53c880f7935cce9cafe326c5abb2e608a4ee23b2e67",
+      "777902d84cdd8c78108f646be8177bed35e09cbf3b02bbb1c521f7f43e02f18a",
+      "90dd748c2ebcdf1056d35a81b029bf6152c57e0c4afd71b1af4cd368f0330b1a",
+      "91f60fe6820e9610ed4db5598d778d9e2727eccffa3dec9b35f1e758d15acf6b",
+      "94e9bbc873698c2d8bb0be5b1458146d36502530e433880d4616d7fb4752a419",
+      "9c23af01fbd8c52b9f7949f0df454dba5bded3e022d0e0cf7b77a386a13e6928",
+      "aa171fdb2aa61e73fd2972b0caa2252f373d6f69754de3699f9360215dcb4f97",
+      "bc85da06b2478449b97325d7c8afad32ce1b4441ff31e5609c893d2bea3777f2",
+      "f96f0fb55363ba8dfb9962c601cdb26419d202fe1a05c31f77458b6f5d62c661"
+    ],
+    "allowMissing": false,
+    "final": "3fe787384a3d1bc914c18cce56131579ab75b01b329a02433958848c4b0cdccf"
+  },
+  {
+    "path": "backend/.env.example",
+    "accepted": [
+      "2254197d3a234dd9e95d72401786532a1d2f23588275635c8f48d1c1e3a1a0b0",
+      "62785eb6c2377b9c69a09f96d61d3ddaf2a334a5be2c0e3c4b67fb28ad6bc95c",
+      "8a18f9da9a3d007de5e37f6896ba659edf04f970436ff8ad33a83b63b78d0b10",
+      "d65fbafce536558c8875c1cd1a3c3efc3e0eba637bea5ac47784c98a2ba883c5"
+    ],
+    "allowMissing": false,
+    "final": "2254197d3a234dd9e95d72401786532a1d2f23588275635c8f48d1c1e3a1a0b0"
+  },
+  {
+    "path": "backend/migrations/20261208_039_reservation_expiry_index.sql",
+    "accepted": [
+      "72b7c0e58ca0f6f4a707e3e81638c98c525d3d075c08c34886aeb505d8e8462a"
+    ],
+    "allowMissing": true,
+    "final": "72b7c0e58ca0f6f4a707e3e81638c98c525d3d075c08c34886aeb505d8e8462a"
+  },
+  {
+    "path": "backend/migrations/20261208_040_reservation_mail_events.sql",
+    "accepted": [
+      "01981d7fdfd6addfb694d0bd94b2783f832856dd47676f4b930c7107d0588c10"
+    ],
+    "allowMissing": true,
+    "final": "01981d7fdfd6addfb694d0bd94b2783f832856dd47676f4b930c7107d0588c10"
+  },
+  {
+    "path": "backend/migrations/20261208_041_consumption_session.sql",
+    "accepted": [
+      "f38efb407fceda2449c471a7d8c9b8c9df62ef3bf2fba629fa51b9bbd9594b72"
+    ],
+    "allowMissing": true,
+    "final": "f38efb407fceda2449c471a7d8c9b8c9df62ef3bf2fba629fa51b9bbd9594b72"
+  },
+  {
+    "path": "backend/migrations/20261208_042_order_protection.sql",
+    "accepted": [
+      "a7dcb3a9fde442484d729bf8134478b75d6d862a2aacba241e726fe8c4f84a80"
+    ],
+    "allowMissing": true,
+    "final": "a7dcb3a9fde442484d729bf8134478b75d6d862a2aacba241e726fe8c4f84a80"
+  },
+  {
+    "path": "backend/migrations/20261208_043_order_approvals.sql",
+    "accepted": [
+      "dfc7e141f0083ed9d2d3a715c3f871f2346a8ab9f1016af85c51a9360ab40566"
+    ],
+    "allowMissing": true,
+    "final": "dfc7e141f0083ed9d2d3a715c3f871f2346a8ab9f1016af85c51a9360ab40566"
+  },
+  {
+    "path": "backend/migrations/20261208_044_exception_codes.sql",
+    "accepted": [
+      "497b1f8551bbdc17c02f3c03943ed7d29374ae83294dae55fc8fc476074f7460"
+    ],
+    "allowMissing": true,
+    "final": "497b1f8551bbdc17c02f3c03943ed7d29374ae83294dae55fc8fc476074f7460"
+  },
+  {
+    "path": "backend/migrations/20261208_045_table_email_access.sql",
+    "accepted": [
+      "53e013d8eb0c1843c1e4e74a156a4fff98398d458cc957b6361f603c8ab39af9"
+    ],
+    "allowMissing": true,
+    "final": "53e013d8eb0c1843c1e4e74a156a4fff98398d458cc957b6361f603c8ab39af9"
+  },
+  {
+    "path": "backend/migrations/20261208_046_table_access_requests.sql",
+    "accepted": [
+      "17def45301ab13caba930941a71efe7aec216b34dfcdbf31e28a1d7b481327e8"
+    ],
+    "allowMissing": true,
+    "final": "17def45301ab13caba930941a71efe7aec216b34dfcdbf31e28a1d7b481327e8"
+  },
+  {
+    "path": "backend/migrations/20261209_047_staff_history.sql",
+    "accepted": [],
+    "allowMissing": true,
+    "final": "5285a1fa827c233566b0c3c9426d41f024e695822403cadbbc3bb3bc1ea1cc53"
+  },
+  {
+    "path": "backend/scripts/migrate-verification.mjs",
+    "accepted": [
+      "0b721be03e2bfdbd1ca4af8b79cac22834bd7b5b0fa642eaad4f9c2fdad35516",
+      "16f43692c829692c07260a45dafb2536851a57a87b11f0e5e06aa4206915a352",
+      "793fb79db640aaff9e35fd648b6a366965d2b34e5e1e20dfb6dabe44e6015c82",
+      "839e275ffaa2407be1e72893f488e48e0fc43845bfa643beb03886539da82cc1",
+      "86b3a87fdb08eb085f9ff2cbf9db4c4d7114aeb31663c405da9e5fb064faa1a5",
+      "944c51eeb2177713e78b9ab2af4b5d38386d46591dab0e1c5a93f46d323fd9d3",
+      "b4761db9224ac567e047b509f7e352453299f207ee659eaddf201243a33b686a",
+      "f57746289a09f8adc34ed30fafcb8c4d51a2808749dc93d9f25ce3934d771791"
+    ],
+    "allowMissing": false,
+    "final": "03def73602feee85473de0a56b61c85d67f9c2e477976f0a5b6505d63cf0af35"
+  },
+  {
+    "path": "backend/scripts/test-edge-roles.mjs",
+    "accepted": [
+      "42b7697d99d9efef24a2386c1fa936cc58eaf247ffbcd85ed71e19ca5ce98b3a",
+      "6f025b554ad70549717d8b9bb9db118fe42955833230446075dcfdf38efafaba",
+      "8177ff6fcc369f8e91fafb79dac2c43ec6f7f12bb720538e4e7236356f24b18f"
+    ],
+    "allowMissing": false,
+    "final": "42b7697d99d9efef24a2386c1fa936cc58eaf247ffbcd85ed71e19ca5ce98b3a"
+  },
+  {
+    "path": "backend/scripts/test-notification-ux.mjs",
+    "accepted": [
+      "04bcfd443d8048b5e1b07503efb0c848b13d5209da68ecdd1f49643451d35995",
+      "19fb426a961831b78c783c4bda84df26943067d0e4fca7ce350c076f45b50ed1",
+      "794813bfbbcb3298ffb1b9d627f110d9c8e55a006253a58197ad23356326a004"
+    ],
+    "allowMissing": true,
+    "final": "e98a31b72386b85fd4eccd9e892dea9fa5796e76bd132f2bed8b38d0d19a0d66"
+  },
+  {
+    "path": "backend/scripts/test-order-approvals.mjs",
+    "accepted": [
+      "082e56d27b8ab73421c337b2ae48bc895f1e829c494e3ffae4c8ab7f312a454e",
+      "4d9946a716e4c3408b8972f2dcd1d02333eb1374a731aef4f1887ae69e5b54fd",
+      "572cb5c9cbbc413397377300953c89715ed880eb9aae53721f6f2a6d3e56ee01"
+    ],
+    "allowMissing": true,
+    "final": "4d9946a716e4c3408b8972f2dcd1d02333eb1374a731aef4f1887ae69e5b54fd"
+  },
+  {
+    "path": "backend/scripts/test-order-security.mjs",
+    "accepted": [
+      "0ac7110f18138b1f430a711568f29b511cf287b514001cc8eb43433a45152ee5",
+      "748849b78d5a279722530cf36173fdfa2ff32f62ac2d9b6fe8e1978a15f74fdd",
+      "89bc6c6c298cedaa6bf6f3dc4d84f5b06afc9227340c6cddb01bb4f14f3a0eef"
+    ],
+    "allowMissing": true,
+    "final": "748849b78d5a279722530cf36173fdfa2ff32f62ac2d9b6fe8e1978a15f74fdd"
+  },
+  {
+    "path": "backend/scripts/test-payment-staff.mjs",
+    "accepted": [
+      "7b63a06cf6c8d1134cd54ffce95d0d466280feda97d34f86a627efb4f5b1b751",
+      "844a26bd90e50d2ddba41e3073c1d9a57cc4f820ed88de85b9fc0b6df59fbba7",
+      "c20c3971c78f1cc01268b5e5c93ee3548b01d38076ff6c9dead9ca026a8910d6",
+      "f3acc380a5b8933d6e5644d51f5c48946bb96b715a70eefe28815bd775051699"
+    ],
+    "allowMissing": true,
+    "final": "c20c3971c78f1cc01268b5e5c93ee3548b01d38076ff6c9dead9ca026a8910d6"
+  },
+  {
+    "path": "backend/scripts/test-reservation-live-consumption.mjs",
+    "accepted": [
+      "04a53699acad0afdd33fe603ab850b6c44e12cc873f3c1a3320dcfa718fb143d"
+    ],
+    "allowMissing": true,
+    "final": "eb054c0941431ef4b2c9f9e15d3e2c0af03d4055262b7af0b70c3620ca15f142"
+  },
+  {
+    "path": "backend/scripts/test-staff-history.mjs",
+    "accepted": [],
+    "allowMissing": true,
+    "final": "9439bfbe984d67e1eab9b13d3ac4bb083b7511b5d4b9a53f21ae35bdea80d36f"
+  },
+  {
+    "path": "backend/scripts/test-table-email-access.mjs",
+    "accepted": [
+      "6a5a9b5f7c16a687081c245ca6dc0d4767335e2daeef4b5c3fee18a1d7a8302f",
+      "8c94dfaded8e36974716994027d77b7da3ae1fee62dcb8f7807902078350c054"
+    ],
+    "allowMissing": true,
+    "final": "6a5a9b5f7c16a687081c245ca6dc0d4767335e2daeef4b5c3fee18a1d7a8302f"
+  },
+  {
+    "path": "backend/scripts/test-table-presence.mjs",
+    "accepted": [
+      "90dd9d000457d1212fecb2013d412cc78f9154a0ab0a2a6b4abf12814f357375"
+    ],
+    "allowMissing": true,
+    "final": "90dd9d000457d1212fecb2013d412cc78f9154a0ab0a2a6b4abf12814f357375"
+  },
+  {
+    "path": "backend/src/app.module.ts",
+    "accepted": [
+      "8409e9eb9eabc3ff2225ac47a080e3824001b70e98809ec01ba4a4440328ff0d",
+      "8b3cb6f6a27b087bf1effef4b8ee41b602dea66db264a1d61c08c3c98524ae2f"
+    ],
+    "allowMissing": false,
+    "final": "8b3cb6f6a27b087bf1effef4b8ee41b602dea66db264a1d61c08c3c98524ae2f"
+  },
+  {
+    "path": "backend/src/auth/auth.controller.ts",
+    "accepted": [
+      "296af875367756e8e60ee3be46865c4ea1dcb753fddd669fe6eff993dea8ba3f",
+      "4cb2aa88a5119a187db7caf83b9f7703f412b3551f561a38d108413e9730f884"
+    ],
+    "allowMissing": false,
+    "final": "296af875367756e8e60ee3be46865c4ea1dcb753fddd669fe6eff993dea8ba3f"
+  },
+  {
+    "path": "backend/src/auth/auth.service.ts",
+    "accepted": [
+      "7310d41252e0070d5a54bbf77389d976ca2b113116926b5c73d430965e99fe0b",
+      "d0db116c41aa2d012d18f55ef029bf3f8514ebdf06e6fecfb1202a486e19b5c8"
+    ],
+    "allowMissing": false,
+    "final": "7310d41252e0070d5a54bbf77389d976ca2b113116926b5c73d430965e99fe0b"
+  },
+  {
+    "path": "backend/src/auth/guest-session.controller.ts",
+    "accepted": [
+      "865f25c995d143d7c8b65aacc917b11eee9dadd2e35e6b183a86b6ae2593aad5"
+    ],
+    "allowMissing": true,
+    "final": "d223c5e8dd458ad9d09cba23b36c63bbd0676202aee026cf0c421f01d231d04f"
+  },
+  {
+    "path": "backend/src/auth/guest-session.ts",
+    "accepted": [
+      "166641f5c20533d5aa2dd5af6bdc498f1b52373a9012e8f49ecc557892c5face",
+      "35f3b55b88727ffe8be213374447acc35278e37c1ffb7743ab5542c5cd1a8877",
+      "456c441d769c99f6cc2c9d82ef33c069298f9102ff7e4a22ae66cdcfd4061b64",
+      "95fb7c409f2a972ebcf70f3af07f350a167372dde549f3e103f8d979d926c7ad"
+    ],
+    "allowMissing": true,
+    "final": "35f3b55b88727ffe8be213374447acc35278e37c1ffb7743ab5542c5cd1a8877"
+  },
+  {
+    "path": "backend/src/auth/jwt-cookie.guard.ts",
+    "accepted": [
+      "4557eac4ecae55b0eda6bc8d8f6b70ecb3ae1fd6acd7a366ab9402406ddb65fc",
+      "4ffc7d63ef04a277015c1353af9934f23e15bb2b0ba63345f60e56e120014541"
+    ],
+    "allowMissing": false,
+    "final": "4ffc7d63ef04a277015c1353af9934f23e15bb2b0ba63345f60e56e120014541"
+  },
+  {
+    "path": "backend/src/auth/optional-jwt-cookie.guard.ts",
+    "accepted": [
+      "6189a77e21e49e2ce2d5dd84d484654ec686b7089ecf53a137023d5ae2809a48",
+      "ba7bff944a838029a04fae6e280ffad9b0e1d51375189bacd1478dfb1f2e30f5"
+    ],
+    "allowMissing": false,
+    "final": "6189a77e21e49e2ce2d5dd84d484654ec686b7089ecf53a137023d5ae2809a48"
+  },
+  {
+    "path": "backend/src/auth/session-revocation.ts",
+    "accepted": [
+      "e8b7f1f9ed882d6113e7bf5f6f4699153828e8bf3d8e7f75999805ddd968e80b"
+    ],
+    "allowMissing": true,
+    "final": "e8b7f1f9ed882d6113e7bf5f6f4699153828e8bf3d8e7f75999805ddd968e80b"
+  },
+  {
+    "path": "backend/src/complaints/complaints.controller.ts",
+    "accepted": [
+      "4226becaaf6a98cd70a81a1279e7de33add3f2ab45df351908a25cdfdefc44a2",
+      "96ad43ce46f3942886f701efe3fe745a4764b8b1fa8b3ad42d344512e8a8bf22",
+      "977a8110915001bad58b2ea593a107959855cd767332d76e0535ea632da0bad9"
+    ],
+    "allowMissing": false,
+    "final": "96ad43ce46f3942886f701efe3fe745a4764b8b1fa8b3ad42d344512e8a8bf22"
+  },
+  {
+    "path": "backend/src/email/email-outbox.entity.ts",
+    "accepted": [
+      "6097501d83795359ba255c56e69558e6a24e727fcfc2622c9660663856e5a8d7",
+      "87ce2c03a71da39226979f195c6780c634663bd8053ddec1db75bd7657a2ffbd"
+    ],
+    "allowMissing": false,
+    "final": "03ce2a3fcb784019aabb3dfcfc28cb5f5448e9d717c5ee47928cfff6356af98d"
+  },
+  {
+    "path": "backend/src/email/email.service.spec.ts",
+    "accepted": [
+      "1c71a8920153596e38d7117d0ecdfac8ce030d76ae7fe296c1bd75bcf4ed390d",
+      "77a1ba706356c61a7e39642fe558e99201206c58841d2a7aa64fd194bde756d9"
+    ],
+    "allowMissing": false,
+    "final": "77a1ba706356c61a7e39642fe558e99201206c58841d2a7aa64fd194bde756d9"
+  },
+  {
+    "path": "backend/src/email/email.service.ts",
+    "accepted": [
+      "05324cbb31f6fdf0ddaa174ccb864ca04e383661a46ff6449a87681a5f5f9959",
+      "9f4183b91793f6597da7ce0da058f27aece5c5b4e926d50d0628b28f1927e648"
+    ],
+    "allowMissing": false,
+    "final": "f20e39ce0d39d95c4eea907d07cbb7611c46973a0e8a7d380f5163869e791cc3"
+  },
+  {
+    "path": "backend/src/email/order-mail.ts",
+    "accepted": [],
+    "allowMissing": true,
+    "final": "f344b492eb4552a3ccf40f738f9192945661722f82a33f3bbc3ebb51f7026bf1"
+  },
+  {
+    "path": "backend/src/email/reservation-mail.ts",
+    "accepted": [
+      "ea6faf89749d92de9ee238077b818ccf7abdf256087ace254fc3f1ad7cc7b3c3"
+    ],
+    "allowMissing": true,
+    "final": "ea6faf89749d92de9ee238077b818ccf7abdf256087ace254fc3f1ad7cc7b3c3"
+  },
+  {
+    "path": "backend/src/live/socket-events.ts",
+    "accepted": [
+      "35607ee884d682fff6c3e4d4b3fabe29dfc3f33006b217e9c58ef81c60cebc26",
+      "a775f1b5a59e9c32c2bc46c674cb35334d421d2993c79878ebce1298ced753d3",
+      "b51d422dd997df691fa8ada25a59a9ac7d0106fed43c47fc7e2ae1142b029ada",
+      "ea7aec55c3de50ca4a247ff88e5ba46e4918f44d601f2a13f1c1480030eb1c16"
+    ],
+    "allowMissing": false,
+    "final": "ea7aec55c3de50ca4a247ff88e5ba46e4918f44d601f2a13f1c1480030eb1c16"
+  },
+  {
+    "path": "backend/src/live/socket.service.ts",
+    "accepted": [
+      "1bb53385f5439258c044afa2d7a1ccb8a24ddca4554c100a41399006be713988",
+      "2b432115ff988452d47a9c72bd9621b23bb14b87584022a16a906d6f4d890f94",
+      "41836b8ef30106340948d98c5b61ae4d90885897067709da772c359240c76fe1",
+      "81ee9fe85e53894e8a9c86f65592eccc1247d099a294769244c69c59f7e27ff8",
+      "f1370e58ad5ea6d5aa43ccd9c2b58c205c7a71a9a353948bdd61f260c8e93ef3"
+    ],
+    "allowMissing": false,
+    "final": "f1370e58ad5ea6d5aa43ccd9c2b58c205c7a71a9a353948bdd61f260c8e93ef3"
+  },
+  {
+    "path": "backend/src/main.ts",
+    "accepted": [
+      "07dacd97be2b0f87bad371bc3044bd48ee3bed250ce0d15cb35a229ad9cf913f",
+      "1dca8addb9ed64d7291a154a6c4af0af29da6c8cfcef61dd5fb7c7f794402235",
+      "2b87625065480873161cf0d827cf791950627b5c2f499656cc83c363b5796c18",
+      "6770e7d765b3261dd4ca406f09a3ee8d262ef57b1616c428f2b6e2afb8cfb2d2",
+      "8a6145ab5474a8530316a524cbed721d7a54aecb522192dec05240cd0cf95a42",
+      "c61090c62d9b00903b67bf434fd148051da694fdd232eec4d0b42851a2cc026b"
+    ],
+    "allowMissing": false,
+    "final": "6770e7d765b3261dd4ca406f09a3ee8d262ef57b1616c428f2b6e2afb8cfb2d2"
+  },
+  {
+    "path": "backend/src/notifications/notification.entity.ts",
+    "accepted": [
+      "7ac8596a11598013510780f2279e53b71dad68b62b0ea7264096de0e300430e2",
+      "f23044e4d181be2dd57c12392b7df97edc7c429ae14958c24005ea201fbe192c"
+    ],
+    "allowMissing": false,
+    "final": "7ac8596a11598013510780f2279e53b71dad68b62b0ea7264096de0e300430e2"
+  },
+  {
+    "path": "backend/src/notifications/notifications.controller.ts",
+    "accepted": [
+      "11881684d36d4dcdd325d32b58acc119164e0495065a541a3df47f22ed3e1720",
+      "2edc8033532bf6798ce9d13bf8da64c6773de8abbc8651937b40327037149363",
+      "fbe4541933cae45a25fd9da751d147b5b22f73c5844ce34184d0cce54c018fd9"
+    ],
+    "allowMissing": false,
+    "final": "4f21aea7876e592f94232838ee9f4e3debbcfe9a360413284ddea5e635e5bec8"
+  },
+  {
+    "path": "backend/src/notifications/notifications.module.ts",
+    "accepted": [
+      "349ad8cf42e3f5b96b0ce7ce9ca5ea64284b81910ec7ae55580dd848cee8c86d",
+      "90683540bde51a5134ec3e6f2c92e54b80951065f20ae8159b76c4ff4a67634c"
+    ],
+    "allowMissing": false,
+    "final": "90683540bde51a5134ec3e6f2c92e54b80951065f20ae8159b76c4ff4a67634c"
+  },
+  {
+    "path": "backend/src/notifications/notifications.service.spec.ts",
+    "accepted": [
+      "1271fb7dad2315e267f7146b945f30b17a16c0da6c97f0904809af149a83b94c"
+    ],
+    "allowMissing": false,
+    "final": "216c3d509d486556c8fd3081ec997d7d9790fcd257b0bed5f545c008c2274028"
+  },
+  {
+    "path": "backend/src/notifications/notifications.service.ts",
+    "accepted": [
+      "2ba981c8381965a5ce7b1b12136a45506ab0e69aab79ad5a544f87ae6efc6e04",
+      "5def2e82b6588f7f3a6684aed6af8972853d93291343f1ac9109843d97df3297",
+      "96169be51db1e374803ff7844d770575ed7a09bcde020723da392ddd72783af0"
+    ],
+    "allowMissing": false,
+    "final": "7653f22c1677ed06db5d8c33b11f752764cabc208663b1a63cfa5b65441aae8a"
+  },
+  {
+    "path": "backend/src/orders/dto/create-order.dto.ts",
+    "accepted": [
+      "256ef4c5062a659cc2e7b04951efa301884f07f91a5ae8fac9dd8c99ad42df83",
+      "2a96671e7fbb12fad4c9eb1ee132b8a29d4dd54f50239541e9e3089493dfba90"
+    ],
+    "allowMissing": false,
+    "final": "256ef4c5062a659cc2e7b04951efa301884f07f91a5ae8fac9dd8c99ad42df83"
+  },
+  {
+    "path": "backend/src/orders/dto/record-payment.dto.ts",
+    "accepted": [
+      "4ea6f0d0b9d9b2ecdd9d72f44e0d323c6a59fc8c9127356d9bdd1001b8a96d2a"
+    ],
+    "allowMissing": false,
+    "final": "ca152b1f81d032bae95e23515d868b7b8af5076578fcf2eb824bc19c0d94e36c"
+  },
+  {
+    "path": "backend/src/orders/order-approval.ts",
+    "accepted": [
+      "5ac9d1b888bfb0924c99e3ee9dd57763c3631e46e56fecb69df6db5676b5aa03",
+      "ea2f4fb511439d360a3fee5ba1d131fa44f3cde789442a541151ef6f769b2518"
+    ],
+    "allowMissing": true,
+    "final": "ea2f4fb511439d360a3fee5ba1d131fa44f3cde789442a541151ef6f769b2518"
+  },
+  {
+    "path": "backend/src/orders/order-protection.ts",
+    "accepted": [
+      "1a8e0a71d0960e3e1b08e2e44fe27a5f1a9f37fc413d449a9d0b4c000585fd11",
+      "258320e6e12a67af56f814f7d5e0671e04d95c98b33977fdf4888c9f1f8948f0"
+    ],
+    "allowMissing": true,
+    "final": "258320e6e12a67af56f814f7d5e0671e04d95c98b33977fdf4888c9f1f8948f0"
+  },
+  {
+    "path": "backend/src/orders/order-rate-limit.ts",
+    "accepted": [
+      "0d77df55eb6fa3154c54e5c5de6688af7451d156c138b4491253cc01082284a6"
+    ],
+    "allowMissing": true,
+    "final": "0d77df55eb6fa3154c54e5c5de6688af7451d156c138b4491253cc01082284a6"
+  },
+  {
+    "path": "backend/src/orders/order.entity.ts",
+    "accepted": [
+      "25b164094637d4f255ff2be82c725324c2adb01444997c3fc59a75c598b36e90",
+      "a22d67ff08a4923fc635a4b198861278749cd10151d9eca724d2611013b02e64"
+    ],
+    "allowMissing": false,
+    "final": "a22d67ff08a4923fc635a4b198861278749cd10151d9eca724d2611013b02e64"
+  },
+  {
+    "path": "backend/src/orders/orders.controller.ts",
+    "accepted": [
+      "3dfb45a29052504a6fe308cb535f5356d9ea0164ce5fb90077e3aefd9eafa0c4",
+      "4c54b2c2c837d7975ec4e72a4e3b2d2860592aed3ea766b6a673703aad690f64",
+      "79f2a520e70e3b7b0eec62d9d2cbfcc3d99ae46cd0961fe2ec6bc5ac4948bb7f",
+      "7bcc5cf0b051f30cd9eac916c7bae0bbdec9cd1320e86437f4bc102b8db2c824",
+      "80ef7a7f4a98319527514823d72bee60c3d60ae16596694213130ee3738ad7b3",
+      "86edd84567cdee5cb4107215cb96e106532f3e1d938c4fc8d9423d4648323fd4",
+      "ba8d2a6d1a1afbd9482a602fa1dfb9c065278c0ea50799ee9a69ec50c84f02f2",
+      "d943fd1b41bb658b64f656f7f48e32f06275f51fcb5b194741f66ffecb6775a5"
+    ],
+    "allowMissing": false,
+    "final": "7d046fabc700a831ab9259b49bd965d18b0a808b161babb84b951a42b70e6df1"
+  },
+  {
+    "path": "backend/src/orders/orders.module.ts",
+    "accepted": [
+      "3202c381b98667d00fb63a41de06778f0b8a1cbb6604ac8e86a3b078c17a2dab",
+      "5918dccadbe98c994e012eabd49d9aeabaf3255bbdd3b8aa4a1347e3ca8a911c",
+      "d3d43102cf7d86644dfbe2314b02b6eb4b7af474bbb415ebf8c260275f82f301"
+    ],
+    "allowMissing": false,
+    "final": "5dbed70b5d4d766c9e3de8fc283d0bc04bc19575634ca7c839bce8c41be1f8df"
+  },
+  {
+    "path": "backend/src/orders/orders.service.ts",
+    "accepted": [
+      "0835b3914f6c62b5396e33b25648a9c157c3d4b7327ecdcc07c9494e1ae151df",
+      "4bc0fa46a7da0393e9889f4d11a3eb3304d5473c80de460960161d314aa61aec",
+      "707f19b2c4222af67f7fc551f043d86a1b2443564f70e036cb12355a0d5819e6",
+      "811951fbeb38a7913e952aafbb72c0c7950de629ca2671125ab9e2911dda2735",
+      "a697a90b909cc512d6f91a1018d44e03d3b4de2ec7844e779d9f8c1d44473c22",
+      "ca904cb7cef9b0fe25c72d4e4d71d0a34dcc1c018ad6753b73b9922f7ed2fe38",
+      "cc8059cdd41e56d8e3280a6c08e12f01493a1cb48ff39aad5f73e03886c02d31",
+      "cec253240d3cfa2bf2c007a7de97e914c67936c3ea46208fa23e7e1b038bbe92",
+      "f2f28ca1d5165df4fe8d7761fe046c37dcc1f1925f27df7861d1ebd2f31fedf4"
+    ],
+    "allowMissing": false,
+    "final": "095c52e888b839bd58a8a605c7d2df3ee22820483fc407dd8cd309efde5fa47c"
+  },
+  {
+    "path": "backend/src/orders/payment-money.ts",
+    "accepted": [
+      "d7d55404468a9769259fd42b3a5f8f1db941282b195cc78ed5363e668cb09abc"
+    ],
+    "allowMissing": true,
+    "final": "af773bf1f09efa5780e3de75cacc15308e4ec7080fa303e330d278879059a517"
+  },
+  {
+    "path": "backend/src/orders/payment-record.entity.ts",
+    "accepted": [
+      "505cde476ee62c1b5fbd0fc08d6fed2adfeb83c3299ad2117b633a4715b1150c"
+    ],
+    "allowMissing": false,
+    "final": "5f2baec61388b12dc336c7a19bc9acd155fe03d2589a3470d1dd09f9702e5934"
+  },
+  {
+    "path": "backend/src/orders/receipt-pdf.ts",
+    "accepted": [
+      "183b19883226fe33b8050df6030ba5658fa3f284a7e8aea9311aa76a550d7753",
+      "e146ceee5e1bc801f7ddeb302b4fe084f328eb030c70efa3e15e5d4179d38d7f"
+    ],
+    "allowMissing": false,
+    "final": "222c50fcd5c335f38ccc9d4ca4d6419d033ebb7d450d150ceecb854f9a9ee2f0"
+  },
+  {
+    "path": "backend/src/orders/staff-history.ts",
+    "accepted": [],
+    "allowMissing": true,
+    "final": "ab18c81f594953ed99b103a5ba6938304addacd49e307cfddda290ff9d41e5ac"
+  },
+  {
+    "path": "backend/src/orders/table-email-access.service.ts",
+    "accepted": [
+      "1dd186ce98a5de95ec8d7386d5b414946790a6b122a0d2eeb85fcc07f266cfa3",
+      "ec71d4d839ddbd23a5d8b455d3e8884268aa944f697a8a044d8a346e19df01c8"
+    ],
+    "allowMissing": true,
+    "final": "ec71d4d839ddbd23a5d8b455d3e8884268aa944f697a8a044d8a346e19df01c8"
+  },
+  {
+    "path": "backend/src/orders/tpe-payments.controller.ts",
+    "accepted": [
+      "adf38176d0a86447b100081722fe92130273a884bd9c1f5c0fd7679ee99090c6",
+      "b9ba6a5628161e885b8aba153b8f0994d268368f306314472a5415c6f7a3fa16",
+      "c86dabc451efecea0ce0a177b4bb365f1bcf30344fb4e347355dcbdb320f1319"
+    ],
+    "allowMissing": false,
+    "final": "2e0f2323ac4f14db53c4537d39408b704ee28f8be2ffee1b484ae58ab59f73fd"
+  },
+  {
+    "path": "backend/src/reservations/guest-verification.service.ts",
+    "accepted": [
+      "3883f5b8d812f0f4c4ea08a06ab1d7edcaae65a67d5d34508333bd2e244c2893",
+      "85916501ab7fe8650c6095453440e2ddfc52b8585c8ca3b9662e37221d91a562",
+      "8ff20a18744380638343028b913a58874da4e48e775a8cba35a96acd0bf8268b"
+    ],
+    "allowMissing": false,
+    "final": "8ff20a18744380638343028b913a58874da4e48e775a8cba35a96acd0bf8268b"
+  },
+  {
+    "path": "backend/src/reservations/reservations.controller.ts",
+    "accepted": [
+      "9ab62aacbeaffef5c913b0c107d56a3e3e24c450a4dc752419f5acd7771ae633",
+      "b70840b464716e068f95238eb97a5c1f8685304519e95b8dc32cbaa8d9dcba56"
+    ],
+    "allowMissing": false,
+    "final": "9ab62aacbeaffef5c913b0c107d56a3e3e24c450a4dc752419f5acd7771ae633"
+  },
+  {
+    "path": "backend/src/reservations/reservations.module.ts",
+    "accepted": [
+      "b53878a2df8dade6cb2636e7c649bbebdf67fd74997e685397c231680fc6b483",
+      "ed37b69db689bdaa1c2fb4ea658bde33fca916be945a8dd7e4069737196dc963"
+    ],
+    "allowMissing": false,
+    "final": "ed37b69db689bdaa1c2fb4ea658bde33fca916be945a8dd7e4069737196dc963"
+  },
+  {
+    "path": "backend/src/reservations/reservations.service.spec.ts",
+    "accepted": [
+      "47c8b7b674140a94777e9f83f8cd10f1e2b471a1ce14fd93bb18d1027db9dc21",
+      "aab6be9af694aac11c1548f6ed7b7625882f888807c2a038d0b5d1426dfa4c84",
+      "ba0b2099dc63381dbe13d3914ea8076d3988425ad0d9c4450728b55d4e133fd5"
+    ],
+    "allowMissing": false,
+    "final": "47c8b7b674140a94777e9f83f8cd10f1e2b471a1ce14fd93bb18d1027db9dc21"
+  },
+  {
+    "path": "backend/src/reservations/reservations.service.ts",
+    "accepted": [
+      "4d6348f18023dd6154d904e90fc76b264acd9db9e634b7d889dc41185c54be5a",
+      "aa67fbd4cf2114aaf2ea606df2edc78c3cdbb620057dfb747d3b3f3f1e367214",
+      "f59bc9b358831170fdeee22b20633003f2511e8bde29ef2aa95b4116bd4d8976"
+    ],
+    "allowMissing": false,
+    "final": "aa67fbd4cf2114aaf2ea606df2edc78c3cdbb620057dfb747d3b3f3f1e367214"
+  },
+  {
+    "path": "backend/src/schema-readiness.ts",
+    "accepted": [
+      "6879ebcd222c4a040ab9ec8a77e0c2b336835661ce3ee09684dae1a86e0d834e",
+      "7b2f7e97bf21bfc8effedc04f753550fac0c0e64e60282a435a1b351bd61cb6b",
+      "eb1afeed348cbfe5eb9fdbff800ead763e4d2426bfafe19a49eae0545e54ebc2"
+    ],
+    "allowMissing": true,
+    "final": "d4f8d871ff855d6b334321f040d872c29a36d86a661a22143ccc86880866d88b"
+  },
+  {
+    "path": "backend/src/tables/consumption-policy.ts",
+    "accepted": [
+      "5ebe4096ccc3fe29b7ab20d865777f08674484993d85c81a1e0c93f119b8940e"
+    ],
+    "allowMissing": true,
+    "final": "5ebe4096ccc3fe29b7ab20d865777f08674484993d85c81a1e0c93f119b8940e"
+  },
+  {
+    "path": "backend/src/tables/consumption.service.ts",
+    "accepted": [
+      "4c13406cdf6c36fa8c3fb4486ab4cf30d229a7604b7ccdd52eed37f5732f8689"
+    ],
+    "allowMissing": true,
+    "final": "4c13406cdf6c36fa8c3fb4486ab4cf30d229a7604b7ccdd52eed37f5732f8689"
+  },
+  {
+    "path": "backend/src/tables/tables.controller.ts",
+    "accepted": [
+      "16c72bf3a7044f284c972353ca716a59c0066ef6e2fa0ad70eeafa6df983f9c5",
+      "c3e6ced218ab496c09d1f7798ca4adb919fcb424dc63f3f840da1156cbe17cea",
+      "d6b63142f96f9b83b264258524d5c47cf90beeb511de88160280c7e7768436b1"
+    ],
+    "allowMissing": false,
+    "final": "c3e6ced218ab496c09d1f7798ca4adb919fcb424dc63f3f840da1156cbe17cea"
+  },
+  {
+    "path": "backend/src/tables/tables.module.ts",
+    "accepted": [
+      "4539ead6cc110c37e02acde9f197e2d51b95c8855c940cf09e2ed27caab67b28",
+      "ee59d87bb29203799316cea210215a2ae00c667b599eddbe9210a9c37c74703f"
+    ],
+    "allowMissing": false,
+    "final": "4539ead6cc110c37e02acde9f197e2d51b95c8855c940cf09e2ed27caab67b28"
+  },
+  {
+    "path": "backend/src/tables/tables.service.spec.ts",
+    "accepted": [
+      "94d24ccf8783b927f7e51a8b0ab78dcea034bd5d457a9e5197a47b00377a5e05",
+      "e043b3a102dce8608911e1180dfe55f48f9bdd5cd72ac59fbad7431ef7b90e9d"
+    ],
+    "allowMissing": false,
+    "final": "94d24ccf8783b927f7e51a8b0ab78dcea034bd5d457a9e5197a47b00377a5e05"
+  },
+  {
+    "path": "backend/src/tables/tables.service.ts",
+    "accepted": [
+      "7dc649e18fa4ef5e77bc9a78fd1ac48002c92f000266a7300c190a1b3dd5f79d",
+      "9e9ff345bf5a179f41b24269fb8a75935497379d56f98e87e18c45d3fc8d8c6e",
+      "b8cf248c5d624a25c335bc198a04629438ae47a43827ebfdd1db1e8d836caac0",
+      "e4f88691aa193b007181b304f70b5541d17b4316ab682d8f453cb909fb918c69",
+      "f013e16ced20d5acdaf985249f3ab2820e2ef502b8a420c31b0c9b856fa8d857"
+    ],
+    "allowMissing": false,
+    "final": "9e9ff345bf5a179f41b24269fb8a75935497379d56f98e87e18c45d3fc8d8c6e"
+  },
+  {
+    "path": "backend/src/users/dto/create-team-user.dto.ts",
+    "accepted": [
+      "93e37176457bfaed8f11f28d598b2c4e88c2e587a7837f36f6640a916ec2ae6d"
+    ],
+    "allowMissing": true,
+    "final": "93e37176457bfaed8f11f28d598b2c4e88c2e587a7837f36f6640a916ec2ae6d"
+  },
+  {
+    "path": "backend/src/users/users.controller.ts",
+    "accepted": [
+      "244168fa2b845558de7df7786dada5ad19f8e391ef265c3500b118b04cd003ad",
+      "9bb876596da5d12129cffba601a5828e9184c9e232a6de0d72d53e8cf5787da8"
+    ],
+    "allowMissing": false,
+    "final": "9bb876596da5d12129cffba601a5828e9184c9e232a6de0d72d53e8cf5787da8"
+  },
+  {
+    "path": "backend/src/users/users.service.ts",
+    "accepted": [
+      "32613e823d0391c429d3696f0d490dc2791bd15934f0acf2a1519b8e906e7585",
+      "6d67de571806a598614c853f40e9bd5923ce20ad182f3ebef606fdc030262bc9"
+    ],
+    "allowMissing": false,
+    "final": "32613e823d0391c429d3696f0d490dc2791bd15934f0acf2a1519b8e906e7585"
+  },
+  {
+    "path": "backend/test/business.e2e-spec.ts",
+    "accepted": [
+      "140cbda47b315f143e04f878bdee79cf41979bc26b04acb958e2fc3afc79d143",
+      "4dfa9d2ae3638ac438e6cf38febbdccc73853effda6182709741273809144673",
+      "71c3684e56cd25263457b00a72e5efc49d0deb9ca435f74a1855a681d0217adb",
+      "96c71cd37b812c64f1ae23651ee2d0efb440e77d008b438cda600290e9295696",
+      "9e2a5d482e53df8f874eaf0b0db3beca850bfd7c1f0426a2bac9a8f14055f946",
+      "a9e9821a5b2ecfc4183af021ee89265459e0446f1ea534f1085ebb34b0a5bfde",
+      "bbb522288eb51e4ddd5ce571a42e9629d55e187aaf1f267afb8451d1e646afe5"
+    ],
+    "allowMissing": false,
+    "final": "9e2a5d482e53df8f874eaf0b0db3beca850bfd7c1f0426a2bac9a8f14055f946"
+  },
+  {
+    "path": "backend/test/full-journeys.e2e-spec.ts",
+    "accepted": [
+      "3b5d32022c292dfb5fe685e2b324d5f478aaed5f31cf5f6b5d3e60f10fbd162b",
+      "9910464fa227439c340a897d496d0e3288a4e9ee15953658e7b28ef8514900a7",
+      "abbac35e7976f9351d81fc99ab451f424eaa3d7777e4e7837cdd38870244be44",
+      "dab274de31b5d32a1842f1a93941e6f82a61540121a101b5d5973451e7989760"
+    ],
+    "allowMissing": false,
+    "final": "9910464fa227439c340a897d496d0e3288a4e9ee15953658e7b28ef8514900a7"
+  },
+  {
+    "path": "backend/test/order-approvals.e2e-spec.ts",
+    "accepted": [
+      "45720ecc5afaec50516d8856e07e519b166a7468acc4b8589c627eb1163b6220",
+      "a1d88701b560cc7498e662dc046bf54105f5c77e2a3f49bd17a9dbb521d4a7a5",
+      "cae7a0b6e2beae9017dd5d15c405002cf0b90719ae843adc78eb8b97d27505ea",
+      "f76bec83b040b113c2acdea91137180ac9e2113df56130ed5acde457acf3ffbe"
+    ],
+    "allowMissing": true,
+    "final": "45720ecc5afaec50516d8856e07e519b166a7468acc4b8589c627eb1163b6220"
+  },
+  {
+    "path": "backend/test/reservations-lifecycle.e2e-spec.ts",
+    "accepted": [
+      "47c84a7b33539b7a1417110d066670d7ee3bee77c18693dacc7edf8d895d79d6",
+      "6320c10f3f052b8ac76aad3495b28db33201e5e2f6551cf235a0b4d27b4ec22f",
+      "711fa632f1dda5c5c1dd3e55f457da1b3bd420a77159712bc5e35f2fe1ab0ab3"
+    ],
+    "allowMissing": true,
+    "final": "47c84a7b33539b7a1417110d066670d7ee3bee77c18693dacc7edf8d895d79d6"
+  },
+  {
+    "path": "backend/test/tpe-payments.e2e-spec.ts",
+    "accepted": [
+      "2f2e1046459c033afd64a193ebe5c65bb18d0229578c773e6d26c9dffce87216",
+      "37e9ff354ad11adb1a1905f935a6d9f601c50682198586a2b073e7633fea7884",
+      "38e3183f645dc72c87d237678d1b8be3c249bbba64896cbe39fde83bf9d65137",
+      "caf09cde5da0f07ced83ca799aa5132c495810e34304310675c2de14486f6b1f",
+      "dcb53082da7089940ab965b0618f2b2b6de7bd7c909675e6e7ed1d73c8211968",
+      "dd56859ddfbbcd5b58475a5865f234b43737ead20b6ba9c2265d660c251d685f"
+    ],
+    "allowMissing": false,
+    "final": "caf09cde5da0f07ced83ca799aa5132c495810e34304310675c2de14486f6b1f"
+  },
+  {
+    "path": "documentation/diagrams/SEQUENCE_ORDER_APPROVAL_V30.puml",
+    "accepted": [
+      "d4730a55d4f3e161ea76be92d8879eb2c2f5c476a308978e5f34c045f4f40305"
+    ],
+    "allowMissing": true,
+    "final": "d4730a55d4f3e161ea76be92d8879eb2c2f5c476a308978e5f34c045f4f40305"
+  },
+  {
+    "path": "documentation/diagrams/SEQUENCE_TABLE_EMAIL_OTP_V30.puml",
+    "accepted": [
+      "7e191e64c16226acf699a5615a8da73b12dd7c247d42b384bae76a83dca0ac58",
+      "aab50b05b70348c11c4fae97043d4eb82bb074e5204901a09e9dda40f60e2e5c"
+    ],
+    "allowMissing": true,
+    "final": "aab50b05b70348c11c4fae97043d4eb82bb074e5204901a09e9dda40f60e2e5c"
+  },
+  {
+    "path": "documentation/diagrams/STAFF_HISTORY_V30.puml",
+    "accepted": [],
+    "allowMissing": true,
+    "final": "d16554459ca7497f6710235cc92c47087986ece700fc7c3aefe98c535217d9b8"
+  },
+  {
+    "path": "documentation/diagrams/USE_CASE_RECLAMATIONS_V30.puml",
+    "accepted": [
+      "3de8dcd9bfe2b93a0cf8261804174344bdee6f4d3cfe04741f8fd8e68124503e"
+    ],
+    "allowMissing": true,
+    "final": "3de8dcd9bfe2b93a0cf8261804174344bdee6f4d3cfe04741f8fd8e68124503e"
+  },
+  {
+    "path": "frontendcafe/src/components/layout/SessionLayout.tsx",
+    "accepted": [
+      "6690dc1f1d91f08a72561eb85866f9560b5aea17dc4579cea730c6793e5a764f"
+    ],
+    "allowMissing": true,
+    "final": "6690dc1f1d91f08a72561eb85866f9560b5aea17dc4579cea730c6793e5a764f"
+  },
+  {
+    "path": "frontendcafe/src/components/layout/SiteHeader.tsx",
+    "accepted": [
+      "06fd40751b6dcffc68c7cb1ad415a0232f4ed65c8cb3258c861be631373d493b",
+      "906eb13b83780ebdf961b44b1d809e6256ffd7d53f941d6c690ad19eb1b971b7",
+      "9b6f664d1c0fccffd238aa6c842a9b9edb75feab6ea84b8e1f6223767b49a8bc",
+      "a7a6a289558f3b7415558dfe9799128ad6316b687ff8544e69918eafcab3546f",
+      "b06bbd0d6afef0ff1c95e2d183c1fe654eead58edb8d4f57dc2eedbea267be05",
+      "dcf06bd478c7391272155f5062858200ff575cb99f414c1fb6902ea2bb118561",
+      "fb2d7b8f97e2b397f23580a14b230e92cab012b80da958da617cf1e8d853f69b"
+    ],
+    "allowMissing": false,
+    "final": "a7a6a289558f3b7415558dfe9799128ad6316b687ff8544e69918eafcab3546f"
+  },
+  {
+    "path": "frontendcafe/src/components/menu/ProductCard.tsx",
+    "accepted": [
+      "0bbbdae62d2f38b7a4ab39340d5fe51c06874661893ac9d5a90861689707c769",
+      "9ed38cd1c75565250e9fe06b4e021fea9de2b4a5b23e596313ac1b87de0012ac"
+    ],
+    "allowMissing": false,
+    "final": "0bbbdae62d2f38b7a4ab39340d5fe51c06874661893ac9d5a90861689707c769"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/CustomerMessages.tsx",
+    "accepted": [
+      "0634829cdbfdd58452133df31886b9710c092661691644f93eb7c7937657f492",
+      "43149aa5c12098a674919bc7d7e47e6c2adea7b1e9873bd56b7e8666bd796135",
+      "440b9d9f91203bd5b55720b0b474c8b5dc3df3a9fc93efb13b4c8a7291454a12",
+      "b52e729e93508c7d9c066c476980c615b05d955f9bdf3014161ee80299acbbb6",
+      "e739799db59479b7bddebfe2703e0125d0a0445439df6690471e200dc9df3857"
+    ],
+    "allowMissing": false,
+    "final": "440b9d9f91203bd5b55720b0b474c8b5dc3df3a9fc93efb13b4c8a7291454a12"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/ManagerOrders.tsx",
+    "accepted": [
+      "94b8303aecd07bf5fe42ff89a4e9ee12553089e4f1adf89d0cc56dd65315f181",
+      "c88a2b81f57ce93351ade91636725171410dcd142e03e0b4000af69650ab8d6f"
+    ],
+    "allowMissing": true,
+    "final": "c88a2b81f57ce93351ade91636725171410dcd142e03e0b4000af69650ab8d6f"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/NotificationBell.tsx",
+    "accepted": [
+      "1dd676696e9cd55e82e65a2b22c430f6aad9583faf111639073b974f28db88a0",
+      "3c0c992ef31f3c9a2a33d1e8632a5f478b60bedcce17e1722291acd2f95087be",
+      "bd4da95e3aa21f57b4fc668f7e3cd7a574e69d905e7427982f75e684c9a0998b"
+    ],
+    "allowMissing": true,
+    "final": "add20292080fd371f0303772fea43175a021d32bc06b4161346fe1eea02df458"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/OrderApprovals.tsx",
+    "accepted": [
+      "a722a49bff8a2137c086dd45a0b722144914114740dc512ee29ca33d3e013488",
+      "ffb810361a67396970c804ca7ab37dd022866185f9a620379f2d56e620b16771"
+    ],
+    "allowMissing": true,
+    "final": "a722a49bff8a2137c086dd45a0b722144914114740dc512ee29ca33d3e013488"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/PaymentChoice.tsx",
+    "accepted": [
+      "12449c132329a9ae4a027e9ad1dfff2c7a47e7d28edb3260e312919e842971bc",
+      "9cb55b4c7713446ff73ae3542ab6f27fb62f6edbcd00f81661099a6debe4ea70"
+    ],
+    "allowMissing": true,
+    "final": "9cb55b4c7713446ff73ae3542ab6f27fb62f6edbcd00f81661099a6debe4ea70"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/ReceiptButton.tsx",
+    "accepted": [
+      "15e77190fca90d1437d66321e5df6f7ef87ec9f68d036a930058dc0a890eb12d",
+      "bee0c8afe034e254401b32c7a433dddd98929fd1f64ffa1eff67f9fc239d3211"
+    ],
+    "allowMissing": false,
+    "final": "4c86ac6675464271bfc99720bad3088ff0f399dbe86384bd5082a491e6976739"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/RoleGuard.tsx",
+    "accepted": [
+      "abae5c217babeb064fbb25ef826921c4c78e81d8955c8f5a017ce973f0b3dc62",
+      "d262018eba5968b87348f1700bcf3a467c28dc0b10767e7c57e048e07ced7353"
+    ],
+    "allowMissing": false,
+    "final": "d262018eba5968b87348f1700bcf3a467c28dc0b10767e7c57e048e07ced7353"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/StaffFinance.tsx",
+    "accepted": [],
+    "allowMissing": true,
+    "final": "f040e283b1a3e9d4890c33b4d1f66eb82d1f2e379ceb01d8527d706bfdcd7dea"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/StaffOrderHistory.tsx",
+    "accepted": [],
+    "allowMissing": true,
+    "final": "2a6123183d200505473e1fc3c15a2750d171e148e3fbeae78a83a042362dc449"
+  },
+  {
+    "path": "frontendcafe/src/components/shared/TablePresenceRequests.tsx",
+    "accepted": [
+      "8ad8d076879ca5a892d41abc4efa4402f03bc0ba05f5ed9d52f100af39d5ec1a"
+    ],
+    "allowMissing": true,
+    "final": "8ad8d076879ca5a892d41abc4efa4402f03bc0ba05f5ed9d52f100af39d5ec1a"
+  },
+  {
+    "path": "frontendcafe/src/hooks/use-live-updates.ts",
+    "accepted": [
+      "2bdce4521745c8b93ab4313fcbc0c809e1e3aa1a3381d16b8755c85b446421b9",
+      "b01a99723cb34b97fe4a370acb28361e3c4f3a549a6221cf5d72eca4282d627a",
+      "c877f373c5b3eb3abcb24c5882725d8e9e113e842c6aee087e9d1fd36fddd648",
+      "da20d20dc591ef1f2cd6ce213895f2b135fb9ce6f7fb1cf67b5a5a64adaeb4e4"
+    ],
+    "allowMissing": false,
+    "final": "c877f373c5b3eb3abcb24c5882725d8e9e113e842c6aee087e9d1fd36fddd648"
+  },
+  {
+    "path": "frontendcafe/src/lib/guest-notifications.tsx",
+    "accepted": [
+      "14c90215af73db1f1646055e1bde816cecb50d03919f4d45ab8694c6c77b89d2",
+      "5594b09451e0a2c3046a4d288504fb4b0aaf63ab3931e2fc501fcf0aeece3ac0",
+      "ab9c44c6ee1ca028d9471fb9c5012d53e201acb1639e92601c0691943cc1e547",
+      "ad5722ed7127f1f53a499db75e98753e149db4eb1686a437782388cd696e70c6"
+    ],
+    "allowMissing": true,
+    "final": "60a44169d982e61cdde4289a496d2529b0ea51fa540b235e2bb9b7b31f725f87"
+  },
+  {
+    "path": "frontendcafe/src/lib/guest-session-queue.ts",
+    "accepted": [
+      "9a665aaf20dcd2e96e9f6401e4beb69bf74d22518722a19f08c87702f04b3d7a"
+    ],
+    "allowMissing": true,
+    "final": "9a665aaf20dcd2e96e9f6401e4beb69bf74d22518722a19f08c87702f04b3d7a"
+  },
+  {
+    "path": "frontendcafe/src/lib/notification-navigation.tsx",
+    "accepted": [
+      "0cbba4fa4b88e5eb6d9bf845d48662ff870bc81f1eefd4c4af1449aaeea45333",
+      "2746a871539d0c97a9859a9fe223b316b28f8d4c092ea8099fc4ee955bdffc76",
+      "38d5415cc2faa2560519a08b6c5af5512c7119531360bb035ffd8419f78da64b",
+      "decfa7060878ffd2365363f2bbcbf7b87c8f6e3d2ad55291b4bee08af90099de",
+      "e06726c32d1faae9ddc9b23b0673145e5616e802e86955892a5dbfc8613ff777"
+    ],
+    "allowMissing": true,
+    "final": "decfa7060878ffd2365363f2bbcbf7b87c8f6e3d2ad55291b4bee08af90099de"
+  },
+  {
+    "path": "frontendcafe/src/lib/payment-money.ts",
+    "accepted": [
+      "5abe1ef98723a9f564800d6a4aeafb7abcc1aaf799a45fe29a1cfb60fa0230a5"
+    ],
+    "allowMissing": true,
+    "final": "5abe1ef98723a9f564800d6a4aeafb7abcc1aaf799a45fe29a1cfb60fa0230a5"
+  },
+  {
+    "path": "frontendcafe/src/lib/reservation-form.ts",
+    "accepted": [
+      "48deab033f3cd7ae6caab18961f1c1b65044cec6346b8e35c1f17da9f61f00c3",
+      "a5e64b4197c165407b205ec7236184ba10521a9743369a94205398c74b3d9eaf"
+    ],
+    "allowMissing": true,
+    "final": "48deab033f3cd7ae6caab18961f1c1b65044cec6346b8e35c1f17da9f61f00c3"
+  },
+  {
+    "path": "frontendcafe/src/lib/role-routing.ts",
+    "accepted": [
+      "496250282325737373c731e40c8f6cf5912255fc09c3298bf9492c2db816b0fb"
+    ],
+    "allowMissing": true,
+    "final": "496250282325737373c731e40c8f6cf5912255fc09c3298bf9492c2db816b0fb"
+  },
+  {
+    "path": "frontendcafe/src/lib/store.tsx",
+    "accepted": [
+      "30fb4ef69232c30bec7a80fa176b2c7362950b91f111f85dfe4f671c08988415",
+      "4063a13e838fbed54d598a4f2ceec2a42c9800fd7117968c2c9e2346875bb1a9",
+      "d6c145422406e737ad96524301fc5ff2d9f671347d10ab49894853937550f3b4",
+      "eda702526f0c4914d470aff43e326765161f7f54319b46209290a259411154d5"
+    ],
+    "allowMissing": false,
+    "final": "eda702526f0c4914d470aff43e326765161f7f54319b46209290a259411154d5"
+  },
+  {
+    "path": "frontendcafe/src/routeTree.gen.ts",
+    "accepted": [
+      "1bafc157ddacdbeb71299b1031e39d0c32e6be4a60b77c870670da5e4eaa5fec",
+      "8cb4056487ea5d45056d01190be55308656c2fdd02bf018b4a660c1b5d0518b1"
+    ],
+    "allowMissing": false,
+    "final": "1bafc157ddacdbeb71299b1031e39d0c32e6be4a60b77c870670da5e4eaa5fec"
+  },
+  {
+    "path": "frontendcafe/src/routes/__root.tsx",
+    "accepted": [
+      "31112e52e874b52ae48254f1cc5c33256d23eac91a524cc2a39c62ce2f5ef410",
+      "619deb5f9d71aa85d9430bf54abc1cfd53e700bbba5c742c2aef988c0a3347b0",
+      "c11f25c9741834e63b4f60b1338f31b7fd413d15a827fdf3d3ecf20cc72cd1e2",
+      "c2198ff1b958a736d13ac80a0fc7531c3e213124c1cd3c4391842bb344280720"
+    ],
+    "allowMissing": false,
+    "final": "619deb5f9d71aa85d9430bf54abc1cfd53e700bbba5c742c2aef988c0a3347b0"
+  },
+  {
+    "path": "frontendcafe/src/routes/barista.tsx",
+    "accepted": [
+      "4be60013f3c3d350ff0234c87cf9ee989005eb54136ac86382ab7095bc98ab7d",
+      "c84fe410eabff29e43ef27705e7dba6e3fc27c3b3032cbc601e87aa4075f488e",
+      "d859b3a98b38633ecbd4745fc55985f1a0541cb05c425ec2da5aacfebdeac7ff",
+      "d87caed9c6d607d0b33b86acb43e98030f913233106c56c8222e81f2f5c4812b",
+      "d8b3728cc07c82b3843d802d3451de643f40cc3c426902e46863b71237a6a470"
+    ],
+    "allowMissing": false,
+    "final": "1582885f0976f1e60a3efda6788479ee95c8a1f9170020011155d1320776c25a"
+  },
+  {
+    "path": "frontendcafe/src/routes/client.tsx",
+    "accepted": [
+      "2318b28246240c6773c369300650da604c03f5e44629b90d9c636808104c13d5",
+      "23cda8756b8ade4abf4d140f87b0ee23dccba93a0f1f37af095789ed183f595b",
+      "6e83605db7050ce41cc90549db811381e75111850b44003d80e3455c794a2705",
+      "ea370f57b4118fba3dc991db43afeb58ba7e417420b75cc581c168d8d547bfc1",
+      "fe40ce1e277aaeba97eca793270351bc06a338127dd5e938c2cfc3ab3eb8d4be"
+    ],
+    "allowMissing": false,
+    "final": "6e83605db7050ce41cc90549db811381e75111850b44003d80e3455c794a2705"
+  },
+  {
+    "path": "frontendcafe/src/routes/connexion.tsx",
+    "accepted": [
+      "459f3318ba3984e7fdcfc6b260b92a00c58c1d222725d9c130f2a0eee1b90f17",
+      "b491330dfbb8345802880f1e2abf3ffa8834caba4a4fe3696fbfd4777a716b6a"
+    ],
+    "allowMissing": false,
+    "final": "b491330dfbb8345802880f1e2abf3ffa8834caba4a4fe3696fbfd4777a716b6a"
+  },
+  {
+    "path": "frontendcafe/src/routes/gerant.tsx",
+    "accepted": [
+      "60d1c67170be3683e18580e0aaee13a269d89b89670ab9a292100b301cb6de43",
+      "79160966ac4968576ee789672f6918d469eba865185192dbf12379bcce2a4e29",
+      "9485b96e8a24f51ea99f483b68267148ab67d1da260f0009e043fbffda42a71d",
+      "d57b590f9039f84305e8f8d81ee602017e32e146489f2c0574828e9894a8c315"
+    ],
+    "allowMissing": false,
+    "final": "1e3f699e70e52cdf287353c077a4411c2985a223019274eba658d7ac586b9910"
+  },
+  {
+    "path": "frontendcafe/src/routes/index.tsx",
+    "accepted": [
+      "1f4e96386648582f92943d5b9e32954d0190fef1eb434e7aeb7768b513223a92",
+      "37cae9f7ec6f231a97f98d3ab72800b4ee45992dbba9d3b49f3434685052af05"
+    ],
+    "allowMissing": false,
+    "final": "37cae9f7ec6f231a97f98d3ab72800b4ee45992dbba9d3b49f3434685052af05"
+  },
+  {
+    "path": "frontendcafe/src/routes/menu.tsx",
+    "accepted": [
+      "080e00b7bc4e70899a7e6a8a5344e831e42fef1995322b27d845710a0df7936e",
+      "1ffd34b5f224958a8c01ee32a9c23025f582d515fb32c016f75cc421c3754d0f",
+      "34930c56539d3f3b5257ffb83faaa2e60a6eeaf4734c9bdfaa01e1c73cd82578",
+      "70f21897c91026622ab817d6af850c0f7206256c2fc7cdb3c7471a629d206bc7",
+      "ae963a965f07bd5ba148edda9e5a677a83394e8c868a0d015c956c744ccd2bcf",
+      "d189c2aaccc1c289ca19ca4b1a6ecf5a37d0c970402c7902210a834c05c94895",
+      "f5dd8b36ceec4c28b69185fa76eb0b5073c435fc60d2ad874437e5e43a5abce0"
+    ],
+    "allowMissing": false,
+    "final": "f5dd8b36ceec4c28b69185fa76eb0b5073c435fc60d2ad874437e5e43a5abce0"
+  },
+  {
+    "path": "frontendcafe/src/routes/reclamations.tsx",
+    "accepted": [
+      "fed2c3d6a155a53efe18cb7e2239179c57742ade67d8be30c433e5c145b72b7f"
+    ],
+    "allowMissing": true,
+    "final": "fed2c3d6a155a53efe18cb7e2239179c57742ade67d8be30c433e5c145b72b7f"
+  },
+  {
+    "path": "frontendcafe/src/routes/reservation.tsx",
+    "accepted": [
+      "14a01ef1673bb1a116e14d1551125dbd983a8d70bc814311ac8e63da31de7b6a",
+      "24ce5f18fd5d7d0f3ddab5be50673c01aafc8642c065896509931275b94413c2",
+      "4837370e0131ccf11482a31d86267767757df5f0182f043deac503293ffc48f6",
+      "6ef8012ba6cb54d38ff6cd1bfc444ff40f5f291c26a4a4a811d342c8c31d5197",
+      "a2efb44f7da423ec704ee5d5ec2e58bb4039eabe5e627cef956da580b278fe88",
+      "cc572fb6df21be12cd0f6619ab5819e33c8997014fd9a7a0dd418a8126853776",
+      "d606cc614a0765a9d152bc2c8cdac492a7ada33fd4d3ccdddbcc0065eff8772e"
+    ],
+    "allowMissing": false,
+    "final": "14a01ef1673bb1a116e14d1551125dbd983a8d70bc814311ac8e63da31de7b6a"
+  },
+  {
+    "path": "frontendcafe/src/routes/serveur.tsx",
+    "accepted": [
+      "52b4f548beaa80973a1afbacfef618c8cc869e06c7bc1219261af1762ffb1907",
+      "8eb90cf8868c328263c7f546a3923839e94fe03810c0d0a6fc2678c7a84281d3",
+      "96c4b53a339d1427f17343bf931940de3888745e1088ee62b235b8b215365d02",
+      "a5df091531f7131697be51adf59a19e82ae7a484c0605998a281150430ef40bd",
+      "cf49a5dd29ce40d2c3891ea1b8aff7327ce35dd687d49ff4048204e64c189368",
+      "d11274927c721063fe2cb9bb55a1d9acec25834b219864dcf9083451973e2297",
+      "fb5173e6862b7be9d33929a2d69b998f67884686d23eb408afab89a975b5f4c1",
+      "fdf50ffae1f76c67f4feeb9d421631185c154b79d6366ca81264ab1f02c9a6f4"
+    ],
+    "allowMissing": false,
+    "final": "5321d602fc36c96d22e1445a2210993e717ca33e386b8b3b138e675b543b120b"
+  },
+  {
+    "path": "frontendcafe/src/routes/suivi.tsx",
+    "accepted": [
+      "061c32fb9a7d7aa709884a111d018dd15a37bc03a698436c28d917f3450795f1",
+      "2c2ac007208a3f2edac376b8f437179732aa5e871152760d87db9ed261ff0de5",
+      "6c23641e4319de07e12243aefc3b314cf96f1b6767c053f3d7f91d7b9b2de2fe",
+      "7e180b5f9062845e8ad4a51d4381707dceff30eb320c025fbf73af8e99b40215",
+      "8b534656d6b434ca4305bbd691cca3815404af9ea9f489450482f07a15a39b6a",
+      "f3daa46cb87d59eb5a24a71d0e4a6b24a1409b370049ddc7fd56047d32347c04"
+    ],
+    "allowMissing": false,
+    "final": "18bb00d6a3134c60aacb88d3f8d8c20c704f05f5921c601464cdfae86958c79b"
+  },
+  {
+    "path": "frontendcafe/src/services/api.ts",
+    "accepted": [
+      "3cc0afc72b75bc1d5ff684d8edd2fe4c0feb815b2b87edc242f703c90bd7a5d3",
+      "52f5e6ce1a7780347b9ef6ba99874e650f59da1537378973ced3ee48d3fce79a",
+      "57f0494dbed12537c18e7f477fdc3941dd7863576cd1dedfc8bf203d7b420ba2",
+      "5ba920c9a6e5b031f715a09001a93209942d4d348272f41825e2fc6778c7759a",
+      "6f024b5c85969cdc5a64661d63b5ca1876f533402d1ea64daaebfcfd6e60f3fe",
+      "87e8907d7d2b40ef390cb3c6c60735a5ac806faa838f20cc73c314dff9b8b5b2",
+      "964107f45e6e5b908f5b063399b60782691617f711843d8ce30f4e94ea9d363d",
+      "b25f519a8e78731f1c451953a6edb6771c5eb9c0a792c08d4285f5b9a840e6a3",
+      "e79a336d9d5ce3dd2cd314995b312ca9a130a6582b299e6f61e39efc4c4d36ba",
+      "f65f2655597e4ebe2048f31a13bac638c900abf1e6a793c23b5fd388abc7d202"
+    ],
+    "allowMissing": false,
+    "final": "0639844346db439b34fa650fea77e8fe419896f64a9fee9598ff6988ac1eef84"
+  },
+  {
+    "path": "frontendcafe/src/styles.css",
+    "accepted": [
+      "5edde7dbcca7c2496a2345433877735ca446d2f31acbadf4790b13b6d700d218",
+      "ae8ec66f4b06394bdb7993483bc43abd5a7c9e2e5a710fc90b7c6cb1c28c8cd3"
+    ],
+    "allowMissing": false,
+    "final": "5edde7dbcca7c2496a2345433877735ca446d2f31acbadf4790b13b6d700d218"
+  },
+  {
+    "path": "frontendcafe/src/test/barista-names.test.tsx",
+    "accepted": [
+      "c7876453aded2c2885cbf07fd200e1ca6e1771634320f7b3367a3964d41fb46f",
+      "f74cd64183c7219819228347e1cce75f4fb77a30fb41154e7beae5223ad344c2"
+    ],
+    "allowMissing": true,
+    "final": "5eca39ab2d1ef37c2531bc8b031d37ced33f6c850c35225a2231573f44213b20"
+  },
+  {
+    "path": "frontendcafe/src/test/exception-code.test.tsx",
+    "accepted": [
+      "a0750066f1da6777b9f05288f5f7f69bde86b9346620bd21598a3017e3c2211e"
+    ],
+    "allowMissing": true,
+    "final": "a0750066f1da6777b9f05288f5f7f69bde86b9346620bd21598a3017e3c2211e"
+  },
+  {
+    "path": "frontendcafe/src/test/guest-notifications.test.tsx",
+    "accepted": [
+      "67ce0393421d6b5be1e0f02322ba6ede3cf1c22af15b060a8c87237a3cbe2b7a",
+      "8f2e465b940991809a7858ff773893e7c53ea313a78e658292a0c9011ad9c0f1",
+      "ae87e59e7408c8028df527960ef32f06e73791e4d633049000b0cf6994d492ca"
+    ],
+    "allowMissing": true,
+    "final": "67ce0393421d6b5be1e0f02322ba6ede3cf1c22af15b060a8c87237a3cbe2b7a"
+  },
+  {
+    "path": "frontendcafe/src/test/manager-notifications.test.tsx",
+    "accepted": [
+      "31c7734b674b98e026fe8f826f1775d2957012f9a44e3b660ae78fe84242eafb",
+      "ca49bd9c206c3b33f7aeacb65c9201d1e16fd22453d23ea24b1cdac4f6827af3",
+      "df2eabd39bdc6fee679a73711fa2dd01de33ef28bd08c4c0ebfe9137e2ac23e9"
+    ],
+    "allowMissing": true,
+    "final": "c24ab3aa9031f2e19d5afa96f5bb5b3ec2ac846027c86d1ffb034c59867c8080"
+  },
+  {
+    "path": "frontendcafe/src/test/payment-staff.test.tsx",
+    "accepted": [
+      "1a0532a66f41e23d01c2428861552f8831871dcb37bc8cd98c71d637ee211345",
+      "9462bac05b47095981645a961ec362721d3ce715ccd1099fbe509e12d98cb83c",
+      "a5e5e7e1b9ffa24042c281e57f74ccfda6225f1dc21111f6203b2ebee3daa8f4"
+    ],
+    "allowMissing": true,
+    "final": "1a0532a66f41e23d01c2428861552f8831871dcb37bc8cd98c71d637ee211345"
+  },
+  {
+    "path": "frontendcafe/src/test/reservation-form.test.ts",
+    "accepted": [
+      "74c9b9b44404723c46611bfc38cb7c52b67738914a70364ef1b9411162c04ff2"
+    ],
+    "allowMissing": true,
+    "final": "74c9b9b44404723c46611bfc38cb7c52b67738914a70364ef1b9411162c04ff2"
+  },
+  {
+    "path": "frontendcafe/src/test/reservation-page.test.tsx",
+    "accepted": [
+      "4580b7ed1a744ee8a7d8f36b03d17be41cd052a4628f8a8f4c5b7571a076d4e3",
+      "7df904815df61454b10efc8d2025cde39a6a9ab3ef7d2fa01e1ec179263e8886",
+      "cb8e0514fc5cc9f93345524c8f180476241d96acf7c4085224bb513777b1c473"
+    ],
+    "allowMissing": true,
+    "final": "7df904815df61454b10efc8d2025cde39a6a9ab3ef7d2fa01e1ec179263e8886"
+  },
+  {
+    "path": "frontendcafe/src/test/table-presence.test.tsx",
+    "accepted": [
+      "06fd6425af2055242e43ae1c8c6d50da7a9bc0f008a33eca96100c93db3c004f"
+    ],
+    "allowMissing": true,
+    "final": "06fd6425af2055242e43ae1c8c6d50da7a9bc0f008a33eca96100c93db3c004f"
+  },
+  {
+    "path": "frontendcafe/vite.config.ts",
+    "accepted": [
+      "694f17daf64d3bf3481ee838ce69c26c593c60c0ed45a19209754fe5a742bcf0",
+      "d67bd7d1e17e3b9b724e62ab5938b2c48a3a05d498aefbfc24319b74688e3d94"
+    ],
+    "allowMissing": false,
+    "final": "d67bd7d1e17e3b9b724e62ab5938b2c48a3a05d498aefbfc24319b74688e3d94"
+  }
+]

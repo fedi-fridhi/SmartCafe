@@ -15,6 +15,8 @@ export class OrderEntity {
   @Column({ name: 'guest_name', type: 'varchar', length: 100, nullable: true }) guestName: string | null;
   @Column({ name: 'guest_tracking_hash', type: 'char', length: 64, nullable: true, select: false }) guestTrackingHash: string | null;
   @Column({ name: 'payment_status', type: 'enum', enum: ['non_paye', 'partiel', 'paye', 'rembourse'], default: 'non_paye' }) paymentStatus: PaymentStatus;
+  @Column({name:'occupancy_started_at',type:'datetime',precision:3,nullable:true}) occupancyStartedAt: Date | null;
+  @Column({name:'served_at',type:'datetime',precision:3,nullable:true}) servedAt: Date | null;
   @CreateDateColumn({ name: 'created_at' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at' }) updatedAt: Date;
 }

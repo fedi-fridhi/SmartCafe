@@ -14,7 +14,7 @@ describe('ReservationsService', () => {
     process.env.JWT_SECRET = secret;
     const repo = overrides.repo ?? {};
     const dataSource = overrides.dataSource ?? {};
-    const emailService = { sendReservationConfirmation: async () => {} } as any;
+    const emailService = { enqueue: async () => {}, kick: () => {} } as any;
     const guestVerification = { consume: async () => {} } as any;
     return new ReservationsService(repo as any, dataSource as any, emailService, guestVerification);
   }
@@ -127,20 +127,38 @@ describe('ReservationsService', () => {
     await expect(svc.findClientByReference(8, 'SC-8F92K7')).rejects.toThrow(NotFoundException);
   });
 
-  it('expires overdue pending reservations cleanly', async () => {
-    let executedSql = '';
-    const svc = makeService({
-      dataSource: {
-        query: async (sql: string) => {
-          executedSql = sql;
-          return { affectedRows: 2 };
-        },
+  it('expires overdue pending reservations transactionally, preserves records and avoids duplicate final notifications', async () => {
+    const executedSql: string[] = [];
+    const notifications: any[] = [];
+    let pending = [{id: 42, reference: 'SC-EXPIRED42', clientId: 7}, {id: 43, reference: 'SC-EXPIRED43', clientId: null}];
+    const manager = {
+      query: async (sql: string) => {
+        executedSql.push(sql);
+        if (sql.includes('SELECT')) return pending;
+        if (sql.includes('UPDATE reservations')) { pending = []; return { affectedRows: 2 }; }
+        throw new Error('Unexpected SQL');
       },
-    });
+      find:async()=>[],
+      getRepository: () => ({upsert: async (rows: any[]) => { notifications.push(...rows); }}),
+    };
+    const svc = makeService({dataSource: {transaction: async (_isolation: string, fn: (m: any) => Promise<any>) => fn(manager)}});
+    const first = svc.expirePastPendingReservations();
+    expect(svc.expirePastPendingReservations()).toBe(first);
+    expect(await first).toBe(2);
+    expect(await svc.expirePastPendingReservations()).toBe(0);
+    expect(executedSql[0]).toContain('FOR UPDATE SKIP LOCKED');
+    expect(executedSql[0]).toContain('starts_at <= ?');
+    expect(executedSql[1]).toContain("status = 'annulee'");
+    expect(executedSql.join(' ')).not.toMatch(/DELETE|UPDATE cafe_tables/i);
+    expect(notifications.map(n => n.eventKey)).toEqual([
+      'reservation.expired.42', 'client.reservation.expired.42', 'reservation.expired.43',
+    ]);
+  });
 
-    const expired = await svc.expirePastPendingReservations();
-    expect(expired).toBe(2);
-    expect(executedSql).toContain("status = 'annulee'");
-    expect(executedSql).toContain("status = 'en_attente'");
+  it('rejects a guest single name before consuming the email proof', async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    tomorrow.setUTCHours(10, 0, 0, 0);
+    const svc = makeService();
+    await expect(svc.create({visitorName:'Chedi', email:'guest@example.test', phone:'22334455', startsAt:tomorrow.toISOString(), partySize:2, tableId:1, emailProof:'a'.repeat(64)})).rejects.toThrow('Nom et prénom requis');
   });
 });

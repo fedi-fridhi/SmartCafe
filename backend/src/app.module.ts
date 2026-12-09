@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { join } from 'node:path';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { GuestSessionController } from './auth/guest-session.controller.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ProductsModule } from './products/products.module.js';
@@ -49,7 +50,7 @@ import { LiveModule } from './live/live.module.js';
     NotificationsModule,
     LiveModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, GuestSessionController],
   providers: [AppService],
 })
 export class AppModule {}
