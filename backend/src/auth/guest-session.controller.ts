@@ -9,7 +9,7 @@ import { OrdersService } from '../orders/orders.service.js';
 import { GuestReferenceDto } from '../reservations/dto/guest-email.dto.js';
 import { GuestTrackDto } from '../orders/dto/guest-track.dto.js';
 import { OptionalJwtCookieGuard } from './optional-jwt-cookie.guard.js';
-import { checkGuestAttempts } from '../shared/guest-rate-limit.js';
+import { checkSharedGuestAttempts } from '../shared/guest-rate-limit.js';
 import { clearGuestSession, loadGuestSession, saveGuestSession } from './guest-session.js';
 class GuestNoteStateDto {
  @IsIn(['list','read','delete']) action:'list'|'read'|'delete';
@@ -22,17 +22,17 @@ const noteDigest=(value:string)=>createHash('sha256').update(value).digest('hex'
 @UseGuards(OptionalJwtCookieGuard)
 export class GuestSessionController {
  constructor(private db:DataSource,private bookings:ReservationsService,private orders:OrdersService){}
- private check(req:Request,res:Response){res.setHeader('Cache-Control','no-store');if((req as any).user)throw new ForbiddenException('Session visiteur uniquement');checkGuestAttempts('guest-session',req.ip??'unknown',60);}
- @Post('booking') async booking(@Body() dto:GuestReferenceDto,@Req() req:Request,@Res({passthrough:true}) res:Response){this.check(req,res);await this.bookings.findByPublicReference(dto.reference,dto.code);await saveGuestSession(this.db,req,res,'booking',dto);return {ok:true};}
- @Post('order') async order(@Body() dto:GuestTrackDto,@Req() req:Request,@Res({passthrough:true}) res:Response){this.check(req,res);await this.orders.verifyGuestOrder(dto.guestName,dto.trackingToken);await saveGuestSession(this.db,req,res,'order',dto);return {ok:true};}
- @Get() async current(@Req() req:Request,@Res({passthrough:true}) res:Response){this.check(req,res);const booking=await loadGuestSession(this.db,req,'booking'),order=await loadGuestSession(this.db,req,'order');
+ private async check(req:Request,res:Response){res.setHeader('Cache-Control','no-store');if((req as any).user)throw new ForbiddenException('Session visiteur uniquement');await checkSharedGuestAttempts('guest-session',req.ip??'unknown',60);}
+ @Post('booking') async booking(@Body() dto:GuestReferenceDto,@Req() req:Request,@Res({passthrough:true}) res:Response){await this.check(req,res);await this.bookings.findByPublicReference(dto.reference,dto.code);await saveGuestSession(this.db,req,res,'booking',dto);return {ok:true};}
+ @Post('order') async order(@Body() dto:GuestTrackDto,@Req() req:Request,@Res({passthrough:true}) res:Response){await this.check(req,res);await this.orders.verifyGuestOrder(dto.guestName,dto.trackingToken);await saveGuestSession(this.db,req,res,'order',dto);return {ok:true};}
+ @Get() async current(@Req() req:Request,@Res({passthrough:true}) res:Response){await this.check(req,res);const booking=await loadGuestSession(this.db,req,'booking'),order=await loadGuestSession(this.db,req,'order');
   let activeBooking=null,activeOrder=null;
   if(booking){try{const r=await this.bookings.findByPublicReference(booking.reference,booking.code);if(['en_attente','confirmee'].includes(r.status))activeBooking=booking;}catch{/* revoked or invalid */}if(!activeBooking)await clearGuestSession(this.db,req,res,'booking');}
   if(order){try{const r=await this.orders.trackGuestOrder(order.guestName,order.trackingToken);if(r.status!=='annulee'&&(!['paye','rembourse'].includes(r.paymentStatus)||r.activeOccupation))activeOrder=order;}catch{/* revoked or invalid */}if(!activeOrder)await clearGuestSession(this.db,req,res,'order');}
   return {booking:activeBooking,order:activeOrder};
  }
  @Post('notification-state') async notificationState(@Body() dto:GuestNoteStateDto,@Req() req:Request,@Res({passthrough:true}) res:Response){
-  this.check(req,res);
+  await this.check(req,res);
   const prefixes:string[]=[];
   if(dto.booking){const b=await this.bookings.findByPublicReference(dto.booking.reference,dto.booking.code);prefixes.push(`booking:${b.reference}:`);}
   if(dto.order){const o=await this.orders.verifyGuestOrder(dto.order.guestName,dto.order.trackingToken);prefixes.push(`order:${o.reference}:`);}

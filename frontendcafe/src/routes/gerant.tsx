@@ -1,3 +1,4 @@
+import {CoffeeFlavorManager} from '@/components/shared/CoffeeFlavorManager';
 import { StaffFinance } from "@/components/shared/StaffFinance";
 import { TablePresenceRequests } from "@/components/shared/TablePresenceRequests";
 import { resourceAttributes,useNotificationFocus } from "@/lib/notification-navigation";
@@ -385,6 +386,7 @@ function ManagerSpace() {
       {serverError && <p role="alert" className="mb-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">{serverError}</p>}</TabsContent>
 
         <TabsContent value="produits" className="mt-6 space-y-4"><div><h2 className="text-xl font-semibold">Carte des produits</h2><p className="text-sm text-muted-foreground">Ajoutez, modifiez ou supprimez les produits. Importez leurs photos depuis votre ordinateur.</p></div>
+          <CoffeeFlavorManager products={s.products}/>
           {s.productsError && <p className="text-sm text-destructive">La carte est temporairement indisponible. Réessayez dans quelques instants.</p>}
           <form className="grid gap-4 rounded-[2rem] border border-[#e8d7c4] bg-gradient-to-br from-white to-[#fff6ec] p-5 shadow-lg md:grid-cols-2 xl:grid-cols-4" onSubmit={addProduct}>
             <h3 className="font-serif text-2xl font-semibold text-[#3c281e] md:col-span-2 xl:col-span-4">Ajouter une spécialité</h3>

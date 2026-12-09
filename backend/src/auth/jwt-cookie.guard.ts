@@ -16,6 +16,7 @@ export interface JwtPayload {
   sub: number;
   email: string;
   role: string;
+  sv?:number;
 }
 
 /**
@@ -57,7 +58,7 @@ export class JwtCookieGuard implements CanActivate {
 
     // Re-vérification en base : rejette les comptes désactivés même avec un token valide
     const user = await this.userRepo.findOneBy({ id: payload.sub });
-    if (!user || !user.active || user.email !== payload.email) {
+    if (!user || !user.active || user.email !== payload.email || user.role !== payload.role || Number(user.sessionVersion??0)!==Number(payload.sv??0)) {
       throw new UnauthorizedException('Compte désactivé ou introuvable');
     }
 

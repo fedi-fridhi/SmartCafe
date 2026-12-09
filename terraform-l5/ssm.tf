@@ -8,12 +8,9 @@ resource "aws_security_group" "ssm_endpoints" {
     protocol        = "tcp"
     security_groups = [aws_security_group.app.id, aws_security_group.nat.id]
   }
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["10.20.0.0/16"]
-  }
+  # Single-node service / interface endpoint: responses are stateful.
+  # Re-evaluate before adding replication or service-initiated network flows.
+  egress = []
 }
 resource "aws_vpc_endpoint" "ssm" {
   for_each            = var.enable_ssm_vpc_endpoints ? toset(["ssm", "ssmmessages", "ec2messages"]) : toset([])

@@ -1,5 +1,6 @@
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { createHash, createHmac } from 'node:crypto';
+import {isDrinkOption} from './order-options.js';
 import type { CreateOrderDto } from './dto/create-order.dto.js';
 
 export const hashSecret = (s:string) => createHash('sha256').update(s).digest('hex');
@@ -17,7 +18,7 @@ export function validateOrderLines(dto:CreateOrderDto, exceptional=false) {
   if(!Array.isArray(dto.items)||!dto.items.length||dto.items.length>50) throw new BadRequestException('Nombre de lignes de commande invalide');
   const quantities=new Map<string,number>();let total=0;
   for(const item of dto.items){
-    if(typeof item.productId!=='string'||!item.productId.trim()||item.productId.length>100||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>99||!['standard','lait_avoine','caramel','chocolat'].includes(item.option??'standard')) throw new BadRequestException('Article ou quantité invalide');
+    if(typeof item.productId!=='string'||!item.productId.trim()||item.productId.length>100||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>99||!isDrinkOption(item.option??'standard')) throw new BadRequestException('Article ou quantité invalide');
     quantities.set(item.productId,(quantities.get(item.productId)??0)+item.quantity);total+=item.quantity;
   }
   const caps=orderLimits();

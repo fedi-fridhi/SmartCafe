@@ -1,3 +1,25 @@
+# SmartCafé V30 — état de la livraison 048 (09/12/2026)
+
+Cette section remplace les conclusions historiques ci-dessous pour la version actuelle.
+Base de travail : copie cumulative 047 ; branche smartcafe-final. Aucune modification de la base réelle, aucun push, aucun apply/destroy. La livraison est partielle au sens de la validation de production.
+
+- Sécurité : session_version, revalidation Socket.IO toutes les 15 secondes, contrôle Origin/CSRF, quotas Guest atomiques partagés MySQL (Redis commandes maintenu).
+- Paiements : contrôle de la photographie du solde dans la fenêtre Serveur ; incident initial non reproduit en navigateur réel. Rentabilité : ventes reconnues au règlement complet et coûts historiques sur la même période ; encaissements et remboursements séparés, marge brute et non bénéfice net.
+- Migration 048 : guest_rate_windows et users.session_version. Appliquer après 047, après sauvegarde, avant démarrage. Aucun changement obligatoire du .env local ; vérifier les origines CORS et conserver les secrets.
+- Tests de cette intervention : 78 contrôles Node groupés + 1 nouveau test healthz ciblé = 79 contrôles distincts réussis ; 48 Vitest réussis ; TypeScript des deux côtés sans erreur. Socket.IO loopback réel avec base simulée. MySQL isolé bloqué (mysqld absent), Vite bloqué (lightningcss natif Linux absent), Jest standard bloqué (résolveur natif absent), npm registry inaccessible (DNS). Aucun test Gmail, SMS, Redis réel, navigateur E2E ou AWS réalisé. Les résultats historiques ci-dessous ne certifient pas 048.
+- Reste : véritable OTP SMS (fournisseur), inventaire Admin avant retrait, idempotence réservation complète, historique Guest exhaustif, validation des transactions/paiements et de la rentabilité en MySQL réel, TLS RDS, observabilité/logs, revue Terraform et déploiement autorisé. Pas de suppression de code métier ni changement de dépendances dans cette intervention.
+- Consulter documentation/audit/AUDIT_REPORT.md et TEST_REPORT.md pour la matrice et les tests. Les diagrammes 048 sont conceptuels et non rendus/testés.
+
+## Validation locale de la version 048
+
+Depuis le projet Windows, arrêter les processus, sauvegarder MySQL, appliquer la migration 048 après 047. Vérifier `SHOW COLUMNS FROM guest_rate_windows;` et `SHOW COLUMNS FROM users LIKE 'session_version';`. Puis dans deux terminaux `cd backend; npm run start:dev` et `cd frontendcafe; bun run dev` (chacun depuis la racine). Vérifier `GET /api/healthz` puis les parcours Guest, Client, Serveur, Gérant et Barista. Tester paiement partiel, paiement complet, archivage, notifications indépendantes, refus de table, approbation exceptionnelle et récupération du suivi par Gmail.
+
+Pour les tests : `npm ci` dans backend et `bun install --frozen-lockfile` dans frontendcafe seulement si les dépendances sont incompatibles. Backend `npm run build`, `npm test -- --runInBand --detectOpenHandles`, `node --test scripts/test-payment-staff.mjs scripts/test-reservation-live-consumption.mjs scripts/test-notification-ux.mjs scripts/test-order-security.mjs scripts/test-order-approvals.mjs scripts/test-table-email-access.mjs scripts/test-table-presence.mjs scripts/test-staff-history.mjs scripts/test-final-hardening.mjs scripts/test-live-revocation.mjs`. Frontend `bun run build`, `bun run test` (ou `node node_modules/vitest/vitest.mjs run`). Pour MySQL isolé : `node scripts/test-isolated-mysql.mjs order-approvals.e2e-spec.ts` ; installer le serveur MySQL de test et vérifier le script pour le chemin MYSQLD. Ne jamais pointer les tests vers smartcafe_db réelle.
+
+---
+
+# Historique antérieur à 048 (non revalidé)
+
 # HANDOVER — SmartCafé
 
 - **Dernière mise à jour** : 08/12/2026 16:08 (Africa/Tunis)
@@ -179,3 +201,7 @@ Remplacement du lien temporaire défaillant par un parcours à deux niveaux : le
 - `order_staff_archive` : archivage individuel par compte/rôle, sans changement de statut métier. Les commandes Barista terminées étaient déjà absentes des files de préparation; elles apparaissent dans le nouveau panneau de nettoyage. Côté Serveur, les terminées non archivées restent visibles dans la liste, les opérations en cours et les compteurs métier restent indépendants. Le Gérant conserve l'historique intégral. Restaurer efface uniquement l'état d'archivage. L'historique d'archivage est limité aux 500 dernières commandes éligibles, le nettoyage groupé traite toutes les éligibles.
 - Confirmation de commande : réutilisation de `email_outbox` (`order_id`, `reservation_id` nullable, clé unique order/event). Enregistrement dans la transaction finale, envoi par worker après commit; destinataire issu de l'accès table validé pour Guest et de `user_email_verifications` pour Client. Aucune commande exceptionnelle non finalisée ni replay ne crée une nouvelle confirmation. Les emails contiennent les données de la commande et, pour Guest, nom + code privé hors URL. `PUBLIC_APP_URL` doit être configuré; aucun nouveau secret obligatoire. SMTP désactivé = événement `disabled`, non envoyé automatiquement lors d'une réactivation. En cas d'acceptation SMTP incertaine, l'outbox conserve l'approche existante de vérification manuelle plutôt qu'une promesse de livraison exactement une fois.
 - Le contrôle du schéma au démarrage inclut les nouveaux champs et tables. Après sauvegarde et arrêt du backend, exécuter la migration 047 sur la base réellement configurée. Ne pas interrompre une transaction ouverte de Workbench sans savoir s'il faut COMMIT ou ROLLBACK. Aucun `apply`, `destroy`, push, ou SQL sur la base réelle.
+
+## Version 049 — corrections ciblées
+
+Disponibilité publique Socket.IO sans données privées, encaissement explicite principal/pourboire/espèces, scroll indépendant et arômes configurables pour les cafés. Migration additive 049, aucune suppression métier. Voir `terraform-l5/GUIDE_HEBERGEMENT_049.md` et `terraform-l5/SECURITY_GROUP_TRANSITION.md` pour les prérequis AWS et la transition des règles existantes. La validation réelle MySQL, navigateur, Gmail et AWS reste à faire.

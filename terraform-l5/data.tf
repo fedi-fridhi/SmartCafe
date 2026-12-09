@@ -16,15 +16,15 @@ resource "aws_db_instance" "mysql" {
   db_subnet_group_name      = aws_db_subnet_group.private.name
   vpc_security_group_ids    = [aws_security_group.db.id]
   publicly_accessible       = false
-  multi_az                  = false
+  multi_az                  = var.rds_multi_az
   backup_retention_period   = var.backup_retention_days
   backup_window             = "02:00-03:00"
   maintenance_window        = "sun:04:00-sun:05:00"
   storage_encrypted         = true
-  deletion_protection       = false
+  deletion_protection       = var.rds_deletion_protection
   skip_final_snapshot       = false
   final_snapshot_identifier = "${var.project_prefix}-final-${random_id.bucket.hex}"
-  apply_immediately         = true
+  apply_immediately         = false
   tags                      = { Name = "${var.project_prefix}-mysql-private" }
 }
 resource "random_id" "bucket" {
@@ -62,7 +62,8 @@ resource "aws_s3_bucket_public_access_block" "deploy" {
 }
 resource "aws_s3_object" "app" {
   bucket = var.s3_deploy_bucket
-  key    = "releases/smartcafe-app.zip"
+  key    = "releases/${filemd5("${path.module}/${var.application_zip_path}")}/smartcafe-app.zip"
+  lifecycle { create_before_destroy = true }
   source = "${path.module}/${var.application_zip_path}"
   etag   = filemd5("${path.module}/${var.application_zip_path}")
 }

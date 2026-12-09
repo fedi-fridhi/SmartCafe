@@ -14,7 +14,7 @@ import { PaymentRecordEntity } from './payment-record.entity.js';
 import { NotificationEntity } from '../notifications/notification.entity.js';
 import { CatalogCache } from '../products/catalog-cache.js';
 import { paymentTipCents, cashTender } from './payment-money.js';
-import { drinkOptions, priceWithOption } from './order-options.js';
+import { resolveCoffeeOption, type CoffeeOptionRow } from './order-options.js';
 import { hashSecret, orderFingerprint, orderLimits, replayGuestCode, rejectRate, validateOrderLines, approvalLimits, approvalReason } from './order-protection.js';
 
 import { approvalView, approvalDates, approvalDecisionNotification, outstandingCents, jsonValue, type ApprovalRow } from './order-approval.js';
@@ -130,7 +130,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         ? Number(order.total)
         : Math.max(0, Number(paymentMap.get(order.id)?.amount_paid ?? 0) - Number(paymentMap.get(order.id)?.amount_refunded ?? 0)),
       items: lines.filter((line) => line.orderId === order.id).map((line) => ({
-        productId: line.productId, productName: line.productName, unitPrice: Number(line.unitPrice), quantity: line.quantity, lineTotal: Number(line.lineTotal),
+        productId: line.productId, productName: line.productName, flavorName:line.flavorName??null,flavorPrice:line.flavorPrice==null?null:Number(line.flavorPrice),unitPrice: Number(line.unitPrice), quantity: line.quantity, lineTotal: Number(line.lineTotal),
       })),
     }));
   }
@@ -321,16 +321,22 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
           throw new ConflictException(`Stock insuffisant pour ${product.name}`);
       }
       const productMap = new Map(products.map((product) => [product.id, product]));
+      const flavoredIds=[...new Set(dto.items.filter(item=>item.option&&item.option!=='standard').map(item=>item.productId))].sort();
+      const availableFlavors:CoffeeOptionRow[]=flavoredIds.length?await runner.manager.query(`SELECT f.id,f.name,f.price,f.legacy_key AS legacyKey,a.product_id AS productId FROM coffee_flavors f JOIN coffee_flavor_products a ON a.flavor_id=f.id AND a.active=1 WHERE f.active=1 AND a.product_id IN (${flavoredIds.map(()=>'?').join(',')}) ORDER BY f.id,a.product_id FOR UPDATE`,flavoredIds):[];
       const pricedLines = dto.items.map((item) => {
         const product = productMap.get(item.productId);
         if (!product) throw new NotFoundException(`Produit ${item.productId} introuvable`);
-        const extra = drinkOptions[item.option ?? 'standard'];
-        if (item.option && item.option !== 'standard' && product.category === 'patisseries')
-          throw new BadRequestException('Options de boisson non disponibles pour les pâtisseries');
-        const unitPrice = priceWithOption(Number(product.price), item.option ?? 'standard');
-        const label = extra.label ? `${product.name} · ${extra.label}` : product.name;
+        const option=item.option??'standard';
+        if(option!=='standard'&&product.category!=='cafes')throw new BadRequestException('Personnalisation réservée aux cafés');
+        const extra=option==='standard'?null:resolveCoffeeOption(availableFlavors,product.id,option);
+        if(option!=='standard'&&!extra)throw new ConflictException('Arôme indisponible pour ce café. Actualisez votre panier.');
+        const surcharge=extra?Number(extra.price):0;
+        const cents=Math.round(Number(product.price)*100)+Math.round(surcharge*100);
+        if(!Number.isSafeInteger(cents)||cents<0||cents>999999)throw new BadRequestException('Prix du café avec personnalisation invalide');
+        const unitPrice=cents/100;
+        const label=extra?`${product.name} · ${extra.name}`:product.name;
         if (label.length > 100) throw new BadRequestException('Nom du produit trop long avec son option');
-        return { productId: product.id, productName: label, unitPrice, unitCost: product.costPrice === null || product.costPrice === undefined ? null : Number(product.costPrice), quantity: item.quantity, lineTotal: Math.round(unitPrice * item.quantity * 100) / 100 };
+        return { productId: product.id, productName: label, unitPrice, flavorName:extra?.name??null,flavorPrice:extra?surcharge:null,unitCost: extra || product.costPrice === null || product.costPrice === undefined ? null : Number(product.costPrice), quantity: item.quantity, lineTotal: Math.round(unitPrice * item.quantity * 100) / 100 };
       });
       const totalCents=pricedLines.reduce((sum,line)=>sum+Math.round(Number(line.lineTotal)*100),0);
       const balance=await outstandingCents(runner.manager,dto.tableId,table.occupied_since);
@@ -480,7 +486,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       const remainingCents = totalCents - paidCents;
       if (remainingCents <= 0) throw new ConflictException('Commande déjà réglée');
       const amountCents = requestedAmount === undefined ? remainingCents : Math.round(requestedAmount * 100);
-      if (!Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > remainingCents) throw new BadRequestException('Montant supérieur au reste à payer ou invalide');
+      if ((requestedAmount!==undefined&&(!Number.isFinite(requestedAmount)||Math.abs(requestedAmount*100-amountCents)>0.000001)) || !Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > remainingCents) throw new BadRequestException('Montant supérieur au reste à payer ou invalide');
       const tipCents = paymentTipCents(tip, amountCents);
       const tender=cashTender(method,cashReceived,amountCents,tipCents);
       const [actor]=await manager.query('SELECT name FROM users WHERE id=?',[recordedBy]);

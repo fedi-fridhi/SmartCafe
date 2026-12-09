@@ -1,13 +1,15 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { tap, catchError, throwError } from 'rxjs';
-import type { Request } from 'express';
+import type { Request, Response, NextFunction } from 'express';
+import { allowedMutationOrigin } from './auth/request-origin.js';
 import { mutationEvent } from './live/socket-events.js';
 import { SocketService } from './live/socket.service.js';
 import { ForbiddenException, Logger, ValidationPipe, ServiceUnavailableException } from '@nestjs/common';
 import { join } from 'path';
 import cookieParser from 'cookie-parser';
 import { DataSource } from 'typeorm';
+import { configureGuestRateLimit } from './shared/guest-rate-limit.js';
 import { assertSchemaReady } from './schema-readiness.js';
 import { AppModule } from './app.module.js';
 import { LiveService } from './live/live.service.js';
@@ -16,6 +18,9 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   try {await assertSchemaReady(app.get(DataSource));} catch(e){Logger.error(e instanceof Error?e.message:'Vérification du schéma impossible','Schema');await app.close();process.exitCode=1;return;}
+
+  configureGuestRateLimit(app.get(DataSource));
+  app.enableShutdownHooks();
 
   // Only enable when network topology prevents direct access to the backend.
   const proxyHops=Number(process.env.TRUST_PROXY_HOPS??0);
@@ -56,15 +61,21 @@ async function bootstrap() {
   // ── CORS ─────────────────────────────────────────────────────────────────
   // credentials:true nécessaire pour que le browser envoie les cookies HttpOnly
   // origin explicite (jamais '*' avec credentials)
-  const explicitOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:8080,http://127.0.0.1:8080')
+  const explicitOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173')
     .split(',').map(value => value.trim()).filter(Boolean);
   const allowLanDevelopment = process.env.NODE_ENV !== 'production';
+  const isAllowedOrigin = (origin:string) => explicitOrigins.includes(origin) || (allowLanDevelopment && /^http:\/\/(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):8080$/.test(origin));
   const corsOrigin = (origin: string | undefined, cb: (err: Error | null, allowed?: boolean) => void) => {
-    if (!origin || explicitOrigins.includes(origin)) return cb(null, true);
-    if (allowLanDevelopment && /^http:\/\/(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):8080$/.test(origin)) return cb(null, true);
+    if (!origin || isAllowedOrigin(origin)) return cb(null, true);
     if (allowLanDevelopment) Logger.warn(`CORS origine refusée : ${JSON.stringify(origin)}`);
     cb(new ForbiddenException('Origine non autorisée'));
   };
+  app.use((req:Request,res:Response,next:NextFunction)=>{
+    if(!allowedMutationOrigin(req.method,req.get('origin'),req.get('sec-fetch-site'),req.get('cookie'),!allowLanDevelopment,isAllowedOrigin)){
+      res.status(403).json({message:'Origine de la requête non autorisée'});return;
+    }
+    next();
+  });
   app.enableCors({
     origin: corsOrigin,
     credentials: true,

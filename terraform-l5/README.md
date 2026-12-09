@@ -1,3 +1,17 @@
+# Déploiement V30 048 — configuration candidate, non déployée
+
+Les instructions historiques ci-dessous ne doivent pas être exécutées sans revue. Profil Terraform actif : terraform-l5. Le profil économique conserve une seule EC2 et NAT Instance par défaut. L'ASG est optionnel (2 instances min/desired, max 3 par défaut). Ne désactivez l'ancienne instance qu'après validation des nouvelles cibles et revue d'un plan autorisé. NAT Gateway par AZ et Multi-AZ RDS sont des options payantes. Le cache TLS reste non certifié HA. Aucun deuxième ALB nécessaire pour NAT.
+
+Prérequis : domaine HTTPS valide, certificat ACM dans la région ALB, permissions LabInstanceProfile pour SSM GetParameter (et KMS si nécessaire), S3, accès réseau à SSM, SMTP et dépendances. Créer hors Terraform un paramètre SecureString JSON contenant DB_PASSWORD, JWT_SECRET, MAIL_OUTBOX_SECRET, SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM ; SMTP_PORT/SMTP_SECURE optionnels, REDIS_URL rediss:// obligatoire avec ASG. Ne jamais commiter le contenu ni le passer en argument visible. Les secrets JWT/SMTP sont récupérés au démarrage ; le mot de passe RDS et le token Redis généré restent potentiellement dans l'état Terraform. Protéger l'état et les plans ; prévoir rotation des secrets anciennement transmis dans user_data. Ne pas prétendre que sensitive chiffre l'état.
+
+Variables requises : public_app_url, acm_certificate_arn, runtime_parameter_name. Configurer DNS pour pointer vers l'ALB. ASG : enable_asg=true, enable_secure_elasticache=true, runtime Redis TLS configuré ; conserver enable_legacy_app=true jusqu'à validation et migration. Vérifier le coût et les permissions AWS Academy. RDS privé ; suppression protégée et Multi-AZ facultatif. Bootstrap : archive S3 privée, contrôle checksum, production Nitro Node, Nginx et systemd, /api/healthz vérifie l'accès DB. Les EC2 ne restaurent pas la base et n'exécutent pas les migrations. Préparer le schéma une fois depuis un accès d'administration autorisé, après sauvegarde et validation en base isolée. Ne pas publier l'application avant certificat et tests de sécurité.
+
+Validation : `terraform fmt -check -recursive`, `terraform init -backend=false`, `terraform validate`. Le CLI Terraform était absent pendant cette intervention ; aucun plan, apply ou destroy exécuté. Un plan nécessite une session AWS autorisée et les variables réelles, et doit rester privé. Examiner tout remplacement de l'EC2, suppression d'objet S3, modification de route et protection RDS. Conserver hors Terraform une copie privée de l'ancien ZIP pour rollback. Tester SSM, HTTPS, deux cibles saines, Redis distribué et restauration. CloudWatch optionnel : dashboard/alarme ALB et RDS ; logs/agent et SNS restent à compléter.
+
+---
+
+# Documentation historique (à ne pas appliquer telle quelle)
+
 # SmartCafé — L5 AWS avec Terraform (livrable exécutable, AWS non déployé ici)
 
 ## IMPORTANT
@@ -117,3 +131,7 @@ Les sauvegardes RDS natives sont gérées par AWS : **elles ne sont pas dans vot
 - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.Enabling.html
 - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html
 - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/db_instance
+
+## Version 049 — corrections ciblées
+
+Disponibilité publique Socket.IO sans données privées, encaissement explicite principal/pourboire/espèces, scroll indépendant et arômes configurables pour les cafés. Migration additive 049, aucune suppression métier. Voir `terraform-l5/GUIDE_HEBERGEMENT_049.md` et `terraform-l5/SECURITY_GROUP_TRANSITION.md` pour les prérequis AWS et la transition des règles existantes. La validation réelle MySQL, navigateur, Gmail et AWS reste à faire.

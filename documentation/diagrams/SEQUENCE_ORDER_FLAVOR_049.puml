@@ -1,0 +1,19 @@
+@startuml
+actor Guest
+participant Frontend
+participant "NestJS" as API
+database MySQL
+participant "Barista / Serveur" as Staff
+Guest -> Frontend : sélectionner café et arôme facultatif
+Frontend -> API : lignes (productId, quantity, option)
+API -> MySQL : transaction, vérifier accès table,\nproduit café, association active, prix et stock
+API -> API : agréger quantités par produit, recalculer total
+alt autorisation exceptionnelle requise
+ API --> Frontend : demande, pas de vente ni stock décrémenté
+else commande autorisée
+ API -> MySQL : écrire ligne et prix/nom historiques
+ MySQL --> API : commit
+ API --> Frontend : commande confirmée
+ API --> Staff : événement de commande
+end
+@enduml

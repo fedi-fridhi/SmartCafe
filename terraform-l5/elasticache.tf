@@ -8,13 +8,10 @@ resource "aws_security_group" "elasticache" {
     protocol        = "tcp"
     security_groups = [aws_security_group.app.id]
   }
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["10.20.0.0/16"]
-  }
-  tags = { Name = "${var.project_prefix}-elasticache-sg" }
+  # Single-node service / interface endpoint: responses are stateful.
+  # Re-evaluate before adding replication or service-initiated network flows.
+  egress = []
+  tags   = { Name = "${var.project_prefix}-elasticache-sg" }
 }
 
 resource "aws_elasticache_subnet_group" "redis" {

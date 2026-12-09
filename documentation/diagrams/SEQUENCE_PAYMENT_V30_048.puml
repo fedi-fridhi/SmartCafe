@@ -1,0 +1,25 @@
+@startuml
+actor "Client / Guest" as C
+actor Serveur as S
+participant "Terminal TPE physique" as T
+participant "API NestJS" as API
+database MySQL as DB
+C -> API: Demande CASH ou CARD_TPE, pourboire
+API -> DB: Demande de paiement
+S -> API: Relire solde / demande
+alt Paiement carte
+ S -> T: Encaisser sur terminal physique externe
+ T --> S: Confirmation humaine
+else Espèces
+ S -> S: Vérifier reçu et monnaie
+end
+S -> API: Confirmer (session JWT, clé idempotente)
+API -> DB: Transaction et verrou commande
+API -> DB: Paiement + employé + pourboire + monnaie
+API --> S: Nouveau solde
+API --> C: Notification et accès au reçu autorisé
+note bottom
+Pas d'intégration bancaire en ligne.
+Validation E2E réelle encore à exécuter.
+end note
+@enduml

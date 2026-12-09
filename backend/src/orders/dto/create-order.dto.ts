@@ -1,10 +1,11 @@
-import { IsInt, IsArray, IsString, IsOptional, IsIn, ValidateNested, Min, ArrayMinSize, ArrayMaxSize, Max, MaxLength, MinLength, IsUUID, Matches } from 'class-validator';
+import { IsInt, IsArray, IsString, IsOptional, ValidateNested, Min, ArrayMinSize, ArrayMaxSize, Max, MaxLength, MinLength, IsUUID, Matches } from 'class-validator';
+import type {DrinkOption} from '../order-options.js';
 import { Type } from 'class-transformer';
 
 class OrderLineDto {
   @IsString() @MaxLength(100) @MinLength(1) productId: string;
   @IsInt() @Min(1) @Max(99) quantity: number;
-  @IsOptional() @IsIn(['standard', 'lait_avoine', 'caramel', 'chocolat']) option?: 'standard' | 'lait_avoine' | 'caramel' | 'chocolat';
+  @IsOptional() @IsString() @Matches(/^(standard|lait_avoine|caramel|chocolat|flavor:[1-9]\d{0,9})$/) option?: DrinkOption;
 }
 
 export class CreateOrderDto {

@@ -1,6 +1,7 @@
 # SmartCafe L5 - Linux-compatible ZIP packaging (Windows PowerShell 5.1)
 param([switch]$IncludePrivateRestore)
 $ErrorActionPreference = 'Stop'
+if ($IncludePrivateRestore) { throw 'Ne pas inclure de sauvegarde privée dans un artefact S3. Utilisez la procédure RDS séparée.' }
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -30,13 +31,7 @@ try {
     foreach ($name in @('backend','frontendcafe')) {
         Copy-AppTree (Join-Path $root $name) (Join-Path $staging $name)
     }
-    Copy-Item (Join-Path $root 'terraform-l5/scripts/schema-nouvelle-base.sql') (Join-Path $staging 'schema.sql')
-    $backup = Join-Path $root 'terraform-l5/private/smartcafe-export-backup.sql'
-    if ($IncludePrivateRestore) {
-        if (!(Test-Path -LiteralPath $backup -PathType Leaf)) { throw 'Sauvegarde explicite introuvable.' }
-        Copy-Item -LiteralPath $backup -Destination (Join-Path $staging 'restore.sql')
-        Write-Host 'Sauvegarde privee incluse pour une base neuve uniquement.'
-    }
+    # Schema/import is an operator-only procedure, never packaged into S3.
     if (Test-Path -LiteralPath $tempZip) { Remove-Item -LiteralPath $tempZip -Force }
     $zip = [IO.Compression.ZipFile]::Open($tempZip, [IO.Compression.ZipArchiveMode]::Create)
     try {
@@ -49,10 +44,10 @@ try {
     try {
         $names = @($zip.Entries | ForEach-Object { $_.FullName })
         if (@($names | Where-Object { $_.Contains('\') }).Count -gt 0) { throw 'Invalid Windows separators in ZIP.' }
-        foreach ($required in @('backend/package.json','backend/package-lock.json','backend/migrations/20261208_038_tpe_payments.sql','frontendcafe/package.json','frontendcafe/bun.lock','schema.sql')) {
+        foreach ($required in @('backend/package.json','backend/package-lock.json','backend/migrations/20261208_038_tpe_payments.sql','frontendcafe/package.json','frontendcafe/bun.lock','backend/migrations/20261209_049_coffee_flavors.sql')) {
             if ($names -cnotcontains $required) { throw "Missing ZIP entry: $required" }
         }
-        if ($IncludePrivateRestore -and ($names -cnotcontains 'restore.sql')) { throw 'Missing SQL backup in ZIP.' }
+        if ($names -contains 'restore.sql') { throw 'Unexpected private SQL backup in deployment ZIP.' }
         foreach ($migration in (Get-ChildItem -LiteralPath (Join-Path $root 'backend/migrations') -Filter '*.sql')) {
             if ($names -cnotcontains ('backend/migrations/' + $migration.Name)) { throw "Missing migration: $($migration.Name)" }
         }

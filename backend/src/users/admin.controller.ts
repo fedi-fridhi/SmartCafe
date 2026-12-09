@@ -26,7 +26,8 @@ export class AdminController {
   @Patch(':id') async access(@Param('id',ParseIntPipe) id:number,@Body() dto:AccessDto,@Req() req:Request & {user:{id:number}}) {
     if (id===req.user.id || (!dto.role && typeof dto.active!=='boolean')) throw new ConflictException('Modification des permissions impossible');
     await this.db.transaction(async manager=>{
-      const user = await manager.findOneByOrFail(UserEntity,{id});
+      const user = await manager.findOneOrFail(UserEntity,{where:{id},lock:{mode:'pessimistic_write'}});
+      if((dto.role&&dto.role!==user.role)||(typeof dto.active==='boolean'&&dto.active!==user.active))user.sessionVersion=Number(user.sessionVersion??0)+1;
       if (dto.role) user.role=dto.role;
       if (typeof dto.active==='boolean') user.active=dto.active;
       await manager.save(user);

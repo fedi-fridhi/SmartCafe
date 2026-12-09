@@ -75,6 +75,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       role: user.role,
+      sv: Number(user.sessionVersion??0),
     };
     return this.jwtService.sign(payload,{jwtid:randomUUID()});
   }

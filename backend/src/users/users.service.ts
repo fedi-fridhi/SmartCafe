@@ -81,7 +81,7 @@ export class UsersService {
     const user = await this.repo.findOneBy({ id });
     if (!user) throw new NotFoundException(`Compte ${id} introuvable`);
     if (!['serveur','barista'].includes(user.role)) throw new ForbiddenException('Seuls les comptes du personnel opérationnel peuvent être supprimés');
-    const related = await this.repo.query('SELECT id FROM orders WHERE server_id = ? LIMIT 1', [id]);
+    const related = await this.repo.query('SELECT id FROM orders WHERE server_id = ? UNION ALL SELECT id FROM payment_records WHERE recorded_by = ? LIMIT 1', [id,id]);
     if (related.length) throw new ConflictException('Ce serveur est lié à des commandes : suppression interdite pour préserver leur historique.');
     await this.repo.delete({ id });
     return { ok: true };
@@ -95,36 +95,26 @@ export class UsersService {
       throw new ForbiddenException('Action réservée aux comptes serveur et barista');
     }
 
-    await this.repo.update(id, { active: false });
+    await this.repo.update(id, { active: false, sessionVersion: () => 'session_version + 1' });
     return { ok: true };
   }
 
   async updateServeur(id: number, dto: UpdateUserDto): Promise<UserProfile> {
-    const user = await this.repo.findOneBy({ id });
-    if (!user) throw new NotFoundException(`Utilisateur ${id} introuvable`);
-    if (!['serveur','barista'].includes(user.role)) throw new ForbiddenException('Action réservée aux comptes serveur et barista');
-    const email = dto.email === undefined ? undefined : normalizeEmail(dto.email);
-    if (email && email !== user.email) {
-      const duplicate = await this.repo.findOneBy({ email });
-      if (duplicate) throw new ConflictException('Cet e-mail est déjà utilisé');
-    }
-    if (dto.name !== undefined) user.name = dto.name;
-    const emailChanged = email !== undefined && email !== user.email;
-    if (email !== undefined) user.email = email;
-    if (dto.password !== undefined) user.passwordHash = await bcrypt.hash(dto.password, 12);
-    if (!emailChanged) return toProfile(await this.saveUnique(user));
+    const email=dto.email===undefined?undefined:normalizeEmail(dto.email);
+    const passwordHash=dto.password===undefined?undefined:await bcrypt.hash(dto.password,12);
     try {
-      return await this.repo.manager.transaction(async manager => {
-        // The verification table is additive; older installations may not yet have it.
-        await manager.query('SELECT id FROM users WHERE id=? FOR UPDATE',[id]);
-        const tables = await manager.query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_email_verifications'");
-        if (tables.length) await manager.query('DELETE FROM user_email_verifications WHERE user_id=?',[id]);
+      return await this.repo.manager.transaction(async manager=>{
+        const user=await manager.findOne(UserEntity,{where:{id},lock:{mode:'pessimistic_write'}});
+        if(!user)throw new NotFoundException(`Utilisateur ${id} introuvable`);
+        if(!['serveur','barista'].includes(user.role))throw new ForbiddenException('Action réservée aux comptes serveur et barista');
+        const emailChanged=email!==undefined&&email!==user.email;
+        if(emailChanged){user.email=email;await manager.query('DELETE FROM user_email_verifications WHERE user_id=?',[id]);}
+        if(dto.name!==undefined)user.name=dto.name;
+        if(passwordHash!==undefined)user.passwordHash=passwordHash;
+        if(emailChanged||passwordHash!==undefined)user.sessionVersion=Number(user.sessionVersion??0)+1;
         return toProfile(await manager.save(UserEntity,user));
       });
-    } catch (error) {
-      if (isDuplicateKey(error)) throw new ConflictException('Cet e-mail est déjà utilisé');
-      throw error;
-    }
+    }catch(error){if(isDuplicateKey(error))throw new ConflictException('Cet e-mail est déjà utilisé');throw error;}
   }
 
   private async saveUnique(user: UserEntity): Promise<UserEntity> {
@@ -142,7 +132,7 @@ export class UsersService {
     if (!['serveur','barista'].includes(user.role)) {
       throw new ForbiddenException('Action réservée aux comptes serveur et barista');
     }
-    await this.repo.update(id, { active: true });
+    await this.repo.update(id, { active: true, sessionVersion: () => 'session_version + 1' });
     return { ok: true };
   }
 }

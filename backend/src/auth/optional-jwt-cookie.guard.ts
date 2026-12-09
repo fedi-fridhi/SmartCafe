@@ -22,14 +22,12 @@ export class OptionalJwtCookieGuard implements CanActivate {
     const token: string | undefined = (req as any).cookies?.smartcafe_token;
     if (!token) return true;
 
-    try {
-      const payload = this.jwtService.verify<JwtPayload>(token);
-      if(await isRevoked(this.userRepo.manager,token))return true;
-      const user = await this.userRepo.findOneBy({ id: payload.sub });
-      if (user?.active && user.email === payload.email && await this.verification.isVerified(user)) (req as any).user = user;
-    } catch {
-      // An invalid optional cookie does not prevent public reservation access.
-    }
+    let payload: JwtPayload;
+    try { payload=this.jwtService.verify<JwtPayload>(token); } catch { return true; }
+    // Do not silently downgrade an infrastructure error to an anonymous request.
+    if(await isRevoked(this.userRepo.manager,token))return true;
+    const user=await this.userRepo.findOneBy({id:payload.sub});
+    if(user?.active&&user.email===payload.email&&user.role===payload.role&&Number(user.sessionVersion??0)===Number(payload.sv??0)&&await this.verification.isVerified(user)) (req as any).user=user;
     return true;
   }
 }

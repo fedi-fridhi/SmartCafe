@@ -12,12 +12,39 @@ variable "project_prefix" {
 }
 variable "allowed_demo_cidr" {
   type        = string
-  description = "Public IPv4 of presenter with /32; restrict HTTP and SSH"
+  description = "IPv4 CIDR allowed to use ALB; /32 recommended for private demonstration."
+  validation {
+    condition     = can(cidrnetmask(var.allowed_demo_cidr))
+    error_message = "Un CIDR IPv4 valide est requis."
+  }
 }
 variable "enable_ssh_recovery" {
   type        = bool
   default     = true
   description = "Set false after verifying Session Manager access to both EC2 instances."
+}
+variable "ssh_recovery_cidr" {
+  type        = string
+  default     = null
+  description = "Optional administrator IPv4 /32, independent of ALB clients."
+  validation {
+    condition     = var.ssh_recovery_cidr == null ? true : (can(cidrnetmask(var.ssh_recovery_cidr)) && can(regex("/32$", var.ssh_recovery_cidr)))
+    error_message = "Utilisez une IPv4 /32 pour SSH ou null."
+  }
+}
+variable "smtp_egress_port" {
+  type        = number
+  default     = 587
+  description = "Must match SMTP_PORT in the SSM runtime parameter: STARTTLS 587 or TLS 465."
+  validation {
+    condition     = contains([465, 587], var.smtp_egress_port)
+    error_message = "Le port SMTP Gmail doit être 465 ou 587."
+  }
+}
+variable "enable_bootstrap_http" {
+  type        = bool
+  default     = true
+  description = "Keep HTTP egress during OS dependency installation; disable after verifying repositories use HTTPS only."
 }
 variable "enable_ssm_vpc_endpoints" {
   type        = bool
@@ -51,14 +78,12 @@ variable "db_password" {
     error_message = "For classroom cloud-init use 16-64 alphanumeric chars"
   }
 }
+# Retained for compatibility with existing tfvars; not read by the bootstrap.
 variable "jwt_secret" {
   type        = string
   sensitive   = true
-  description = "Random JWT secret, do not commit. Lab only."
-  validation {
-    condition     = can(regex("^[A-Za-z0-9_-]{32,128}$", var.jwt_secret))
-    error_message = "JWT secret: 32-128 characters [A-Za-z0-9_-], pour securiser le fichier .env genere."
-  }
+  default     = null
+  description = "Deprecated: store JWT_SECRET in the external SSM runtime parameter instead."
 }
 variable "instance_profile_name" {
   type        = string
@@ -88,4 +113,55 @@ variable "backup_retention_days" {
 variable "application_zip_path" {
   type    = string
   default = "app_artifacts/smartcafe-app.zip"
+}
+
+variable "enable_asg" {
+  type        = bool
+  default     = false
+  description = "Opt-in after IAM/SSM/Redis and production build validation."
+}
+variable "enable_legacy_app" {
+  type        = bool
+  default     = true
+  description = "Keep singleton during ASG cutover; disable only after reviewing the replacement plan."
+}
+variable "app_asg_max_size" {
+  type    = number
+  default = 3
+  validation {
+    condition     = var.app_asg_max_size >= 3 && var.app_asg_max_size <= 5 && floor(var.app_asg_max_size) == var.app_asg_max_size
+    error_message = "Choose an integer between 3 and 5."
+  }
+}
+variable "acm_certificate_arn" {
+  type    = string
+  default = ""
+}
+variable "public_app_url" {
+  type        = string
+  default     = ""
+  description = "HTTPS origin of a domain pointing to the ALB; no trailing slash."
+}
+variable "runtime_parameter_name" {
+  type        = string
+  default     = ""
+  description = "Name of a pre-existing SSM SecureString containing the runtime JSON, not its value."
+}
+variable "rds_multi_az" {
+  type    = bool
+  default = false
+}
+variable "rds_deletion_protection" {
+  type    = bool
+  default = true
+}
+variable "enable_nat_gateway_per_az" {
+  type        = bool
+  default     = false
+  description = "Optional higher-cost resilient egress, one NAT Gateway per app AZ. The original NAT EC2 is retained for explicit rollback."
+}
+variable "enable_cloudwatch_monitoring" {
+  type        = bool
+  default     = false
+  description = "Optional dashboard and alarms; check AWS Academy permissions and costs."
 }

@@ -6,12 +6,17 @@ participant "API NestJS" as API
 database MySQL as DB
 participant "Socket.IO" as WS
 actor Barista as B
-S -> API: Activer l'occupation, délivrer le lien temporaire
-API -> DB: Hash + occupation + expiration
-S --> C: Lien privé de table (fragment)
-C -> API: Échanger le lien contre cookie HttpOnly
-API -> DB: Vérifier l'occupation et le hash
-API --> C: Session de commande
+C -> API: Demande de présence (table, compte ou e-mail Guest)
+API -> DB: Demande + quota partagé 048
+API -> WS: Signal au Serveur/Gérant
+S -> API: Accepter (ou Gérant)
+API -> DB: Décision sous verrou de table
+alt Guest
+ C -> API: Demander puis vérifier OTP Gmail
+else Client connecté
+ C -> API: Activer autorisation de table
+end
+API --> C: Cookie HttpOnly lié à l'occupation
 C -> API: Commander (idempotence, panier)
 API -> DB: Verrouiller table, vérifier prix, stocks, quotas et solde
 alt Limites normales respectées

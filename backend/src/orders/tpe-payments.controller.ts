@@ -1,11 +1,11 @@
-import { Body, ConflictException, ForbiddenException, Controller, Get, NotFoundException, Param, ParseIntPipe, Post, Req, UseGuards, Optional } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, ForbiddenException, Controller, Get, NotFoundException, Param, ParseIntPipe, Post, Req, UseGuards, Optional } from '@nestjs/common';
 import { IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { randomUUID } from 'node:crypto';
 import { DataSource, IsNull } from 'typeorm';
 import type { Request } from 'express';
 import { OptionalJwtCookieGuard } from '../auth/optional-jwt-cookie.guard.js';
 import { GuestTrackDto } from './dto/guest-track.dto.js';
-import { checkGuestAttempts } from '../shared/guest-rate-limit.js';
+import { checkSharedGuestAttempts } from '../shared/guest-rate-limit.js';
 import { paymentTipCents } from './payment-money.js';
 import { JwtCookieGuard } from '../auth/jwt-cookie.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -64,7 +64,7 @@ export class TpePaymentsController {
   @UseGuards(OptionalJwtCookieGuard)
   async requestGuest(@Body() dto: GuestPaymentDto, @Req() req: Request & {user?: AuthRequest['user']}) {
     if (req.user) throw new ForbiddenException('Utilisez votre espace connecté');
-    checkGuestAttempts('guest-payment',req.ip ?? req.socket.remoteAddress ?? 'unknown', 20);
+    await checkSharedGuestAttempts('guest-payment',req.ip ?? req.socket.remoteAddress ?? 'unknown', 20);
     const order = await this.orders.verifyGuestOrder(dto.guestName, dto.trackingToken);
     const request = await this.createRequest(order.id, dto, null);
     if(!request.replayed)this.sockets?.notifyRooms([`guest:order:${order.id}`],'payment.requested');
@@ -191,6 +191,9 @@ export class TpePaymentsController {
         throw new ConflictException('Cette demande de paiement ne peut plus être confirmée');
       }
 
+      if(paymentReq.method==='CASH'&&dto.cashReceived===undefined)throw new BadRequestException('Saisissez les espèces réellement remises.');
+      if(paymentReq.method==='CARD_TPE'&&dto.cashReceived!==undefined)throw new BadRequestException('Aucune somme en espèces pour un paiement TPE.');
+      if(paymentReq.method==='CASH'&&dto.tpeReference)throw new BadRequestException('Référence TPE non applicable aux espèces.');
       const tpeRef = dto.tpeReference?.trim() || null;
       const paymentMethod = paymentReq.method === 'CASH' ? 'especes' : 'carte_sur_place';
       const requestKey = randomUUID();

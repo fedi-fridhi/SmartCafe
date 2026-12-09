@@ -22,7 +22,7 @@ import { IsInt, Min, IsBoolean, IsOptional, IsString, MaxLength, Matches } from 
 import { saveGuestSession, loadGuestSession, clearGuestSession, sessionCookieOptions } from '../auth/guest-session.js';
 class ApprovalDecisionDto { @IsBoolean() accept: boolean; @IsOptional() @IsString() @MaxLength(200) reason?: string; }
 import { GuestTrackDto } from './dto/guest-track.dto.js';
-import { checkGuestAttempts } from '../shared/guest-rate-limit.js';
+import { checkSharedGuestAttempts } from '../shared/guest-rate-limit.js';
 
 class ExceptionalCodeDto { @IsString() @Matches(/^\d{6}$/) code:string; }
 class TableEmailDto extends GuestEmailDto { @IsInt() @Min(1) tableId:number; }
@@ -45,7 +45,7 @@ export class OrdersController {
   }
   private async createChecked(dto:CreateOrderDto,req:Request,res:Response|undefined,user:{id:number;role:string}|undefined){
     if(!user||user.role==='client')dto.tableCode=typeof req.cookies?.smartcafe_table_access==='string'?req.cookies.smartcafe_table_access:undefined;
-    try{if(this.orderRate)await this.orderRate.check(req.ip??'unknown');else checkGuestAttempts('order-ip',req.ip??'unknown',60,60000);
+    try{if(this.orderRate)await this.orderRate.check(req.ip??'unknown');else await checkSharedGuestAttempts('order-ip',req.ip??'unknown',60,60000);
       const result=await this.service.create(dto,user?.id??null,user?.role??null);
       if('approval' in result && result.approval){
         if(!result.replayed){this.live?.changed();this.sockets?.notifyRooms(['role:gerant','role:serveur'],'approval.updated');}
@@ -61,7 +61,7 @@ export class OrdersController {
   @Get('approvals/guest') @UseGuards(OptionalJwtCookieGuard)
   async guestApproval(@Req() req:Request,@Res({passthrough:true}) res:Response){
     res.setHeader('Cache-Control','no-store');if((req as any).user)throw new ForbiddenException('Session visiteur uniquement');
-    checkGuestAttempts('guest-approval',req.ip??'unknown',120);
+    await checkSharedGuestAttempts('guest-approval',req.ip??'unknown',120);
     const scope=await loadGuestSession(this.db,req,'approval');
     if(!scope||!Number.isSafeInteger(scope.id))return {approval:null};
     const approval=await this.service.guestApproval(scope.id);if(!approval)await clearGuestSession(this.db,req,res,'approval');return {approval};
@@ -73,22 +73,22 @@ export class OrdersController {
   @Post('approvals/:id/code') @UseGuards(JwtCookieGuard,RolesGuard) @Roles('serveur')
   issueCode(@Param('id',ParseIntPipe) id:number,@Req() req:Request & {user:{id:number}},@Res({passthrough:true}) res:Response){res.setHeader('Cache-Control','no-store');return this.service.issueApprovalCode(id,req.user.id);}
   @Post('approvals/:id/confirm') @UseGuards(OptionalJwtCookieGuard)
-  async confirmCode(@Param('id',ParseIntPipe) id:number,@Body() dto:ExceptionalCodeDto,@Req() req:Request){checkGuestAttempts('approval-confirm',req.ip??'unknown',30,60000);const user=(req as any).user;const scope=user?null:await loadGuestSession(this.db,req,'approval');return this.service.confirmApproval(id,user?.id??null,scope?.id??null,dto.code);}
+  async confirmCode(@Param('id',ParseIntPipe) id:number,@Body() dto:ExceptionalCodeDto,@Req() req:Request){await checkSharedGuestAttempts('approval-confirm',req.ip??'unknown',30,60000);const user=(req as any).user;const scope=user?null:await loadGuestSession(this.db,req,'approval');return this.service.confirmApproval(id,user?.id??null,scope?.id??null,dto.code);}
   @Post('approvals/:id/cancel') @UseGuards(OptionalJwtCookieGuard)
   async cancelApproval(@Param('id',ParseIntPipe) id:number,@Req() req:Request){const user=(req as any).user;const scope=user?null:await loadGuestSession(this.db,req,'approval');return this.service.cancelApproval(id,user?.id??null,scope?.id??null);}
   @Post('table-access/presence') @UseGuards(OptionalJwtCookieGuard)
-  async requestPresence(@Body() dto:PresenceDto,@Req() req:Request){const user=(req as any).user;if(user&&user.role!=='client')throw new ForbiddenException('Utilisez votre compte client.');if(!user&&(!dto.email||!/^\S+@\S+\.\S+$/.test(dto.email.trim())))throw new BadRequestException('Adresse e-mail invalide.');checkGuestAttempts('table-presence',req.ip??'unknown',20);const r=await this.tableAccess!.requestPresence(dto.tableId,dto.email??'',user?.name??dto.name,dto.secret,user);if(!r.replayed){this.live?.changed();this.sockets?.notifyRooms(['role:serveur','role:gerant'],'table.status.updated');}return r;}
+  async requestPresence(@Body() dto:PresenceDto,@Req() req:Request){const user=(req as any).user;if(user&&user.role!=='client')throw new ForbiddenException('Utilisez votre compte client.');if(!user&&(!dto.email||!/^\S+@\S+\.\S+$/.test(dto.email.trim())))throw new BadRequestException('Adresse e-mail invalide.');await checkSharedGuestAttempts('table-presence',req.ip??'unknown',20);const r=await this.tableAccess!.requestPresence(dto.tableId,dto.email??'',user?.name??dto.name,dto.secret,user);if(!r.replayed){this.live?.changed();this.sockets?.notifyRooms(['role:serveur','role:gerant'],'table.status.updated');}return r;}
   @Post('table-access/presence/status') @UseGuards(OptionalJwtCookieGuard)
-  presenceStatus(@Body() dto:PresenceSecretDto,@Req() req:Request){checkGuestAttempts('table-presence-status',req.ip??'unknown',180,60000);return this.tableAccess!.presenceStatus(dto.secret,(req as any).user);}
+  async presenceStatus(@Body() dto:PresenceSecretDto,@Req() req:Request){await checkSharedGuestAttempts('table-presence-status',req.ip??'unknown',180,60000);return this.tableAccess!.presenceStatus(dto.secret,(req as any).user);}
   @Get('table-access/presence/pending') @UseGuards(JwtCookieGuard,RolesGuard) @Roles('serveur','gerant')
   pendingPresence(){return this.tableAccess!.pendingPresence();}
   @Patch('table-access/presence/:id') @UseGuards(JwtCookieGuard,RolesGuard) @Roles('serveur','gerant')
-  async decidePresence(@Param('id',ParseIntPipe) id:number,@Body() dto:ApprovalDecisionDto,@Req() req:Request & {user:{id:number}}){const r=await this.tableAccess!.decidePresence(id,dto.accept,req.user.id);if(!r.replayed){this.live?.changed();this.sockets?.notifyRooms(['role:serveur','role:gerant'],'table.status.updated');}return r;}
+  async decidePresence(@Param('id',ParseIntPipe) id:number,@Body() dto:ApprovalDecisionDto,@Req() req:Request & {user:{id:number}}){const r=await this.tableAccess!.decidePresence(id,dto.accept,req.user.id);if(!r.replayed){this.live?.changed();this.sockets?.notifyAvailability?.();this.sockets?.notifyRooms(['role:serveur','role:gerant'],'table.status.updated');}return r;}
   @Post('table-access/email/request') @UseGuards(OptionalJwtCookieGuard)
-  requestTableEmail(@Body() dto:TableEmailDto,@Req() req:Request){if((req as any).user)throw new ForbiddenException('Utilisez votre compte client.');checkGuestAttempts('table-email-request',req.ip??'unknown',20);return this.tableAccess!.request(dto.tableId,dto.email);}
+  async requestTableEmail(@Body() dto:TableEmailDto,@Req() req:Request){if((req as any).user)throw new ForbiddenException('Utilisez votre compte client.');await checkSharedGuestAttempts('table-email-request',req.ip??'unknown',20);return this.tableAccess!.request(dto.tableId,dto.email);}
   private tableCookie(res:Response,result:{tableId:number;token:string}){res.setHeader('Cache-Control','no-store');res.cookie('smartcafe_table_access',result.token,{...sessionCookieOptions(),maxAge:12*3600000});return {tableId:result.tableId};}
   @Post('table-access/email/verify') @UseGuards(OptionalJwtCookieGuard)
-  async verifyTableEmail(@Body() dto:TableEmailVerifyDto,@Req() req:Request,@Res({passthrough:true}) res:Response){if((req as any).user)throw new ForbiddenException('Utilisez votre compte client.');checkGuestAttempts('table-email-verify',req.ip??'unknown',40);return this.tableCookie(res,await this.tableAccess!.verify(dto.tableId,dto.email,dto.code));}
+  async verifyTableEmail(@Body() dto:TableEmailVerifyDto,@Req() req:Request,@Res({passthrough:true}) res:Response){if((req as any).user)throw new ForbiddenException('Utilisez votre compte client.');await checkSharedGuestAttempts('table-email-verify',req.ip??'unknown',40);return this.tableCookie(res,await this.tableAccess!.verify(dto.tableId,dto.email,dto.code));}
   @Post('table-access/client') @UseGuards(JwtCookieGuard,RolesGuard) @Roles('client')
   async activateClientTable(@Body() dto:TableIdDto,@Req() req:Request,@Res({passthrough:true}) res:Response){return this.tableCookie(res,await this.tableAccess!.activateClient(dto.tableId,(req as any).user));}
   @Get('table-access') @UseGuards(OptionalJwtCookieGuard)
@@ -110,20 +110,20 @@ export class OrdersController {
   @Post('guest') @UseGuards(OptionalJwtCookieGuard)
   createGuest(@Body() dto: CreateOrderDto, @Req() req:Request,@Res({passthrough:true}) res?:Response) { if((req as any).user)throw new ForbiddenException('Utilisez votre espace de commande.'); return this.createChecked(dto,req,res,undefined); }
   @Post('guest/track')
-  trackGuest(@Body() dto: GuestTrackDto, @Req() req: Request) {
-    checkGuestAttempts('order', req.ip ?? req.socket.remoteAddress ?? 'unknown');
+  async trackGuest(@Body() dto: GuestTrackDto, @Req() req: Request) {
+    await checkSharedGuestAttempts('order', req.ip ?? req.socket.remoteAddress ?? 'unknown');
     return this.service.trackGuestOrder(dto.guestName, dto.trackingToken);
   }
   @Post('guest/receipts')
   async guestReceipts(@Body() dto:GuestTrackDto,@Req() req:Request) {
-    checkGuestAttempts('guest-receipts',req.ip ?? 'unknown',30);
+    await checkSharedGuestAttempts('guest-receipts',req.ip ?? 'unknown',30);
     const verified=await this.service.verifyGuestOrder(dto.guestName,dto.trackingToken);
     const receipt=await this.service.getReceipt(verified.id,0,'guest');
     return receipt.payments.filter(p=>p.kind==='payment').map(({id,amount,tip,createdAt,recordedByName,method})=>({id,amount,tip,createdAt,recordedByName,method}));
   }
   @Post('guest/receipt/pdf')
   async guestReceiptPdf(@Body() dto:GuestReceiptDto,@Req() req:Request) {
-    checkGuestAttempts('guest-receipt-pdf',req.ip ?? 'unknown',20);
+    await checkSharedGuestAttempts('guest-receipt-pdf',req.ip ?? 'unknown',20);
     const verified=await this.service.verifyGuestOrder(dto.guestName,dto.trackingToken);
     const receipt=await this.service.getReceipt(verified.id,0,'guest');
     const payment=receipt.payments.find(p=>p.id===dto.paymentId&&p.kind==='payment');
@@ -168,6 +168,7 @@ export class OrdersController {
   @UseGuards(JwtCookieGuard, RolesGuard)
   @Roles('gerant', 'serveur')
   @Post(':id/payments') recordPayment(@Param('id', ParseIntPipe) id: number, @Body() dto: RecordPaymentDto, @Req() req: Request) {
+    if(dto.method==='especes'&&dto.cashReceived===undefined)throw new BadRequestException('Saisissez les espèces réellement remises.');
     return this.service.recordPayment(id, (req as Request & { user: { id: number } }).user.id, dto.method, dto.amount, dto.requestKey, dto.tip, undefined, undefined, dto.cashReceived);
   }
   @UseGuards(JwtCookieGuard, RolesGuard)

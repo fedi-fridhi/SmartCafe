@@ -10,7 +10,7 @@ import { ReservationsService } from './reservations.service.js';
 import { VerifyGuestReservationDto } from './dto/verify-guest-reservation.dto.js';
 import { GuestVerificationService } from './guest-verification.service.js';
 import { GuestEmailDto, VerifyGuestEmailDto, GuestReferenceDto } from './dto/guest-email.dto.js';
-import { checkGuestAttempts } from '../shared/guest-rate-limit.js';
+import { checkSharedGuestAttempts } from '../shared/guest-rate-limit.js';
 
 @Controller('reservations')
 export class ReservationsController {
@@ -19,24 +19,24 @@ export class ReservationsController {
   @Get('config') config() { return {emailVerificationRequired:this.guestVerification.required}; }
 
   @Post('guest/email/request')
-  requestEmail(@Body() dto:GuestEmailDto,@Req() req:Request) {
-    checkGuestAttempts('guest-email-request-ip',req.ip ?? 'unknown',30);
-    checkGuestAttempts('guest-email-request',dto.email.trim().toLowerCase(),10);
+  async requestEmail(@Body() dto:GuestEmailDto,@Req() req:Request) {
+    await checkSharedGuestAttempts('guest-email-request-ip',req.ip ?? 'unknown',30);
+    await checkSharedGuestAttempts('guest-email-request',dto.email.trim().toLowerCase(),10);
     return this.guestVerification.request(dto.email);
   }
   @Post('guest/email/verify')
-  verifyEmail(@Body() dto:VerifyGuestEmailDto,@Req() req:Request) {
-    checkGuestAttempts('guest-email-verify-ip',req.ip ?? 'unknown',40);
+  async verifyEmail(@Body() dto:VerifyGuestEmailDto,@Req() req:Request) {
+    await checkSharedGuestAttempts('guest-email-verify-ip',req.ip ?? 'unknown',40);
     return this.guestVerification.verify(dto.email,dto.code);
   }
   @Post('guest/reference')
-  guestReference(@Body() dto:GuestReferenceDto,@Req() req:Request) {
-    checkGuestAttempts('guest-reference',req.ip ?? 'unknown');
+  async guestReference(@Body() dto:GuestReferenceDto,@Req() req:Request) {
+    await checkSharedGuestAttempts('guest-reference',req.ip ?? 'unknown');
     return this.service.findByPublicReference(dto.reference,dto.code);
   }
   @Post('guest/cancel')
-  guestCancel(@Body() dto:GuestReferenceDto,@Req() req:Request) {
-    checkGuestAttempts('guest-cancel',req.ip ?? 'unknown');
+  async guestCancel(@Body() dto:GuestReferenceDto,@Req() req:Request) {
+    await checkSharedGuestAttempts('guest-cancel',req.ip ?? 'unknown');
     return this.service.findByPublicReference(dto.reference,dto.code,true);
   }
 
@@ -46,19 +46,19 @@ export class ReservationsController {
   }
 
   @Post('guest/verify')
-  verifyGuest(@Body() dto: VerifyGuestReservationDto, @Req() req: Request) {
-    checkGuestAttempts('reservation', req.ip ?? req.socket.remoteAddress ?? 'unknown');
+  async verifyGuest(@Body() dto: VerifyGuestReservationDto, @Req() req: Request) {
+    await checkSharedGuestAttempts('reservation', req.ip ?? req.socket.remoteAddress ?? 'unknown');
     return this.service.verifyGuest(dto.visitorName, dto.code);
   }
 
   @UseGuards(OptionalJwtCookieGuard)
   @Post()
-  create(@Body() dto: CreateReservationDto, @Req() req: Request) {
+  async create(@Body() dto: CreateReservationDto, @Req() req: Request) {
     const user = (req as Request & { user?: { id: number; role: string; email: string } }).user;
     if (user?.role === 'client') return this.service.create({...dto,email:user.email},user.id);
     if(user) throw new ForbiddenException('Cette action est réservée aux clients.');
-    checkGuestAttempts('guest-booking-ip',req.ip ?? 'unknown',30);
-    checkGuestAttempts('guest-booking-email',dto.email.trim().toLowerCase(),5);
+    await checkSharedGuestAttempts('guest-booking-ip',req.ip ?? 'unknown',30);
+    await checkSharedGuestAttempts('guest-booking-email',dto.email.trim().toLowerCase(),5);
     return this.service.create(dto,null);
   }
 

@@ -1,3 +1,25 @@
+# SmartCafé V30 — état de la livraison 048 (09/12/2026)
+
+Cette section remplace les conclusions historiques ci-dessous pour la version actuelle.
+Base de travail : copie cumulative 047 ; branche smartcafe-final. Aucune modification de la base réelle, aucun push, aucun apply/destroy. La livraison est partielle au sens de la validation de production.
+
+- Sécurité : session_version, revalidation Socket.IO toutes les 15 secondes, contrôle Origin/CSRF, quotas Guest atomiques partagés MySQL (Redis commandes maintenu).
+- Paiements : contrôle de la photographie du solde dans la fenêtre Serveur ; incident initial non reproduit en navigateur réel. Rentabilité : ventes reconnues au règlement complet et coûts historiques sur la même période ; encaissements et remboursements séparés, marge brute et non bénéfice net.
+- Migration 048 : guest_rate_windows et users.session_version. Appliquer après 047, après sauvegarde, avant démarrage. Aucun changement obligatoire du .env local ; vérifier les origines CORS et conserver les secrets.
+- Tests de cette intervention : 78 contrôles Node groupés + 1 nouveau test healthz ciblé = 79 contrôles distincts réussis ; 48 Vitest réussis ; TypeScript des deux côtés sans erreur. Socket.IO loopback réel avec base simulée. MySQL isolé bloqué (mysqld absent), Vite bloqué (lightningcss natif Linux absent), Jest standard bloqué (résolveur natif absent), npm registry inaccessible (DNS). Aucun test Gmail, SMS, Redis réel, navigateur E2E ou AWS réalisé. Les résultats historiques ci-dessous ne certifient pas 048.
+- Reste : véritable OTP SMS (fournisseur), inventaire Admin avant retrait, idempotence réservation complète, historique Guest exhaustif, validation des transactions/paiements et de la rentabilité en MySQL réel, TLS RDS, observabilité/logs, revue Terraform et déploiement autorisé. Pas de suppression de code métier ni changement de dépendances dans cette intervention.
+- Consulter documentation/audit/AUDIT_REPORT.md et TEST_REPORT.md pour la matrice et les tests. Les diagrammes 048 sont conceptuels et non rendus/testés.
+
+## Validation locale de la version 048
+
+Depuis le projet Windows, arrêter les processus, sauvegarder MySQL, appliquer la migration 048 après 047. Vérifier `SHOW COLUMNS FROM guest_rate_windows;` et `SHOW COLUMNS FROM users LIKE 'session_version';`. Puis dans deux terminaux `cd backend; npm run start:dev` et `cd frontendcafe; bun run dev` (chacun depuis la racine). Vérifier `GET /api/healthz` puis les parcours Guest, Client, Serveur, Gérant et Barista. Tester paiement partiel, paiement complet, archivage, notifications indépendantes, refus de table, approbation exceptionnelle et récupération du suivi par Gmail.
+
+Pour les tests : `npm ci` dans backend et `bun install --frozen-lockfile` dans frontendcafe seulement si les dépendances sont incompatibles. Backend `npm run build`, `npm test -- --runInBand --detectOpenHandles`, `node --test scripts/test-payment-staff.mjs scripts/test-reservation-live-consumption.mjs scripts/test-notification-ux.mjs scripts/test-order-security.mjs scripts/test-order-approvals.mjs scripts/test-table-email-access.mjs scripts/test-table-presence.mjs scripts/test-staff-history.mjs scripts/test-final-hardening.mjs scripts/test-live-revocation.mjs`. Frontend `bun run build`, `bun run test` (ou `node node_modules/vitest/vitest.mjs run`). Pour MySQL isolé : `node scripts/test-isolated-mysql.mjs order-approvals.e2e-spec.ts` ; installer le serveur MySQL de test et vérifier le script pour le chemin MYSQLD. Ne jamais pointer les tests vers smartcafe_db réelle.
+
+---
+
+# Historique antérieur à 048 (non revalidé)
+
 # Rapport de tests — SmartCafé
 
 Date : 08/12/2026  
@@ -201,3 +223,10 @@ Exécutés dans la copie Linux : compilation backend TypeScript, vérification f
 3. Commander 40 DT; Serveur A reçoit 15 + 2 de pourboire, Serveur B 25 + 3. Vérifier 40 de consommation, 5 de pourboire, 45 au total. Tester paiement carte, billet de 50 pour 28, monnaie de 22, et remboursement. Vérifier le nom dans le reçu et l'isolation du rapport Serveur. Un remboursement par un autre employé reste attribué à l'exécutant.
 4. Relever commandes/paiements et sommes avant/après archivage. Barista ne peut archiver une préparation; Serveur ne peut archiver une commande impayée ou avec demande en attente. Archiver une terminée, vérifier Gérant et autre employé; restaurer. Vérifier stocks, occupation, fidélité, reçus inchangés.
 5. Guest et Client vérifié : créer commande normale, puis exceptionnelle; aucun e-mail de confirmation avant code final. Vérifier `email_outbox` par `order_id` sans afficher le contenu chiffré. En cas de panne SMTP, vérifier que la commande est enregistrée, les tentatives et leur reprise. Fermer le navigateur, reprendre nom/code depuis Gmail et retrouver une commande terminée, archivée et table réoccupée, sans autorisation de commander sur l'ancienne occupation.
+
+## 049 — résultats de cette intervention
+- Backend : compilation TypeScript avec émission dist réussie. 79 contrôles ciblés existants réussis, 4 nouveaux tests Node réussis (arômes, limites, monnaie et connexion WebSocket publique réelle locale avec DB simulée).
+- Le lancement global des scripts a rencontré 1 échec d'environnement : `test-edge-roles.mjs` nécessite le harnais isolé et MySQL; ne pas le lancer directement. Aucun test MySQL réel exécuté.
+- Frontend : TypeScript sans erreur; 5 scénarios du calcul `reviewPayment` exécutés avec Node sur le module TypeScript compilé. Nouveau fichier Vitest inclus mais suite complète bloquée par lightningcss natif manquant sur Linux (dépendances Windows extraites). `vite build` également bloqué. Tests graphiques/mobile/Playwright non exécutés.
+- Terraform, Bun, MySQL, Redis, PowerShell absents dans le conteneur; aucun plan, apply, destroy, import AWS ou test Gmail. Aucun coût validé.
+- Limites : expiration automatique des demandes TPE non ajoutée; vérification du terminal reste manuelle. Les coûts historiques des nouvelles variantes aromatisées ne sont pas fabriqués : marge incomplète si coût inconnu. Pas de gestion de stock dédiée des arômes. Le passage aux règles SG standalone demande une transition contrôlée de l'état et des règles orphelines. HTTPS public exige certificat ACM, domaine et SSM autorisé.

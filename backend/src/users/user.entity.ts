@@ -31,6 +31,9 @@ export class UserEntity {
   @Column({ type: 'boolean', default: true })
   active: boolean;
 
+  @Column({name:'session_version',type:'int',unsigned:true,default:0})
+  sessionVersion?: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }

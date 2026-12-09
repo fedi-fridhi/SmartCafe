@@ -22,6 +22,6 @@ export function mutationEvent(method: string, path: string, status?: string): st
   }
   if (!['PATCH','DELETE','POST','PUT'].includes(method)) return;
   if (/^\/api\/tables(?:\/|$)/.test(path)) return 'table.status.updated';
-  if (/^\/api\/products(?:\/|$)/.test(path)) return 'product.updated';
+  if (/^\/api\/(?:products|coffee-flavors)(?:\/|$)/.test(path)) return 'product.updated';
   if (method === 'PATCH' && /^\/api\/reservations\/\d+(?:\/complete)?$/.test(path)) return 'reservation.updated';
 }

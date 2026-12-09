@@ -1,0 +1,18 @@
+@startuml
+actor Client
+actor Serveur
+participant API
+database MySQL
+Client -> Serveur : principal et pourboire volontaire
+alt CASH
+ Serveur -> Serveur : saisir billet, vérifier monnaie
+else TPE
+ Serveur -> Serveur : vérifier paiement sur terminal physique
+end
+Serveur -> API : confirmer montant, méthode, clé idempotence
+API -> MySQL : transaction, verrouillage, validation du solde
+API -> MySQL : paiement, pourboire, employé, monnaie si CASH
+MySQL --> API : commit
+API --> Serveur : solde / reçu
+API --> Client : actualisation temps réel
+@enduml

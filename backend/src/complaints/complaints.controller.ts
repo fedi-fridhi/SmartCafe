@@ -7,7 +7,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { ReservationsService } from '../reservations/reservations.service.js';
 import { NotificationEntity } from '../notifications/notification.entity.js';
-import { checkGuestAttempts } from '../shared/guest-rate-limit.js';
+import { checkSharedGuestAttempts } from '../shared/guest-rate-limit.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { GuestTrackDto } from '../orders/dto/guest-track.dto.js';
 import { GuestReferenceDto } from '../reservations/dto/guest-email.dto.js';
@@ -53,31 +53,31 @@ export class ComplaintsController {
   list() { return this.withReplies(this.db.query(`SELECT ${columns},client_id AS clientId,COALESCE((SELECT name FROM users WHERE id=complaints.client_id),(SELECT visitor_name FROM reservations WHERE id=complaints.reservation_id),(SELECT guest_name FROM orders WHERE id=complaints.order_id)) AS customerName FROM complaints ORDER BY id DESC LIMIT 100`)); }
 
   @Post() @UseGuards(JwtCookieGuard,RolesGuard) @Roles('client')
-  create(@Body() dto: ClientComplaint, @Req() req: ClientRequest) {
-    checkGuestAttempts('complaint-client', String(req.user.id), 10);
+  async create(@Body() dto: ClientComplaint, @Req() req: ClientRequest) {
+    await checkSharedGuestAttempts('complaint-client', String(req.user.id), 10);
     return this.insert(dto, req.user.id, dto.reservationId, dto.orderId);
   }
   @Post('guest')
   async guest(@Body() dto: GuestComplaint, @Req() req: Request) {
-    checkGuestAttempts('complaint-guest', req.ip ?? 'unknown', 10);
+    await checkSharedGuestAttempts('complaint-guest', req.ip ?? 'unknown', 10);
     const booking = await this.bookings.findByPublicReference(dto.reference, dto.code);
     return this.insert(dto, null, undefined, undefined, booking.reference);
   }
   @Post('guest/history')
   async history(@Body() dto: GuestReferenceDto, @Req() req: Request) {
-    checkGuestAttempts('complaint-guest-history',req.ip ?? 'unknown',30);
+    await checkSharedGuestAttempts('complaint-guest-history',req.ip ?? 'unknown',30);
     const booking = await this.bookings.findByPublicReference(dto.reference,dto.code);
     return this.withReplies(this.db.query(`SELECT ${columns} FROM complaints WHERE client_id IS NULL AND reservation_id=(SELECT id FROM reservations WHERE reference=? AND client_id IS NULL) ORDER BY id DESC LIMIT 100`,[booking.reference]));
   }
   @Post('guest/order')
   async guestOrder(@Body() dto: GuestOrderComplaint, @Req() req: Request) {
-    checkGuestAttempts('complaint-guest-order', req.ip ?? 'unknown', 10);
+    await checkSharedGuestAttempts('complaint-guest-order', req.ip ?? 'unknown', 10);
     const order = await this.orders.verifyGuestOrder(dto.guestName, dto.trackingToken);
     return this.insert(dto, null, undefined, undefined, undefined, order.id);
   }
   @Post('guest/order/history')
   async guestOrderHistory(@Body() dto: GuestTrackDto, @Req() req: Request) {
-    checkGuestAttempts('complaint-guest-order-history', req.ip ?? 'unknown', 30);
+    await checkSharedGuestAttempts('complaint-guest-order-history', req.ip ?? 'unknown', 30);
     const order = await this.orders.verifyGuestOrder(dto.guestName, dto.trackingToken);
     return this.withReplies(this.db.query(`SELECT ${columns} FROM complaints WHERE client_id IS NULL AND order_id=? ORDER BY id DESC LIMIT 100`,[order.id]));
   }
@@ -120,11 +120,11 @@ export class ComplaintsController {
     });
   }
   @Post(':id/replies') @UseGuards(JwtCookieGuard,RolesGuard) @Roles('client')
-  clientReply(@Param('id',ParseIntPipe) id:number,@Body() dto:CustomerReply,@Req() req:ClientRequest){checkGuestAttempts('complaint-reply-client',String(req.user.id),20,3600000);return this.customerReply(id,dto.response,req.user.id);}
+  async clientReply(@Param('id',ParseIntPipe) id:number,@Body() dto:CustomerReply,@Req() req:ClientRequest){await checkSharedGuestAttempts('complaint-reply-client',String(req.user.id),20,3600000);return this.customerReply(id,dto.response,req.user.id);}
   @Post('guest/:id/replies')
-  async bookingReply(@Param('id',ParseIntPipe) id:number,@Body() dto:GuestBookingReply,@Req() req:Request){checkGuestAttempts('complaint-reply-guest',req.ip??'unknown',20,3600000);const booking=await this.bookings.findByPublicReference(dto.reference,dto.code);return this.customerReply(id,dto.response,null,booking.reference);}
+  async bookingReply(@Param('id',ParseIntPipe) id:number,@Body() dto:GuestBookingReply,@Req() req:Request){await checkSharedGuestAttempts('complaint-reply-guest',req.ip??'unknown',20,3600000);const booking=await this.bookings.findByPublicReference(dto.reference,dto.code);return this.customerReply(id,dto.response,null,booking.reference);}
   @Post('guest/order/:id/replies')
-  async orderReply(@Param('id',ParseIntPipe) id:number,@Body() dto:GuestOrderReply,@Req() req:Request){checkGuestAttempts('complaint-reply-guest',req.ip??'unknown',20,3600000);const order=await this.orders.verifyGuestOrder(dto.guestName,dto.trackingToken);return this.customerReply(id,dto.response,null,undefined,order.id);}
+  async orderReply(@Param('id',ParseIntPipe) id:number,@Body() dto:GuestOrderReply,@Req() req:Request){await checkSharedGuestAttempts('complaint-reply-guest',req.ip??'unknown',20,3600000);const order=await this.orders.verifyGuestOrder(dto.guestName,dto.trackingToken);return this.customerReply(id,dto.response,null,undefined,order.id);}
   private customerReply(id:number,response:string,clientId:number|null,reference?:string,orderId?:number){return this.db.transaction(async m=>{
     const [row]=await m.query('SELECT c.*,r.reference AS booking_reference,r.client_id AS booking_owner FROM complaints c LEFT JOIN reservations r ON r.id=c.reservation_id WHERE c.id=? FOR UPDATE',[id]);
     if(!row||(clientId?row.client_id!==clientId:row.client_id!==null||!(reference?row.booking_reference===reference&&row.booking_owner===null:orderId&&row.order_id===orderId)))throw new NotFoundException('Réclamation introuvable');

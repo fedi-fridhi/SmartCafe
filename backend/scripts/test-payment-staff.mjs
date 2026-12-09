@@ -100,7 +100,7 @@ test('real Socket.IO loopback separates staff roles; payment events stay out of 
   const { createServer }=await import('node:http');const {once}=await import('node:events');const {io}=await import('socket.io-client');
   const {SocketService}=require('../dist/live/socket.service.js');
   const users={1:{id:1,role:'barista',email:'barista@example.test',active:true},2:{id:2,role:'serveur',email:'server@example.test',active:true},3:{id:3,role:'gerant',email:'manager@example.test',active:true}};
-  const jwt={verify:token=>({sub:Number(token),email:users[token].email,exp:Math.floor(Date.now()/1000)+60})};
+  const jwt={verify:token=>({sub:Number(token),email:users[token].email,role:users[token].role,exp:Math.floor(Date.now()/1000)+60})};
   const db={query:async()=>[],getRepository:()=>({findOneBy:async({id})=>users[id]})};
   const service=new SocketService(jwt,db,{isVerified:async()=>true});const server=createServer();const clients=[];const events={1:[],2:[],3:[]};
   // Test uses explicit origins and a private ephemeral port, no external service.

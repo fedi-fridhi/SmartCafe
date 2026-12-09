@@ -1,0 +1,22 @@
+@startuml
+actor Client
+node "VPC 10.20.0.0/16 - 2 AZ" {
+ node "Public / ALB\nSG-ALB" as ALB
+ node "Private app / EC2 ou ASG\nSG-App\nNginx + Nitro + NestJS" as App
+ node "Public / NAT instance\nSG-NAT (alternative NAT GW)" as NAT
+ database "Private RDS\nSG-RDS" as DB
+ database "Private Redis optionnel\nSG-Redis" as Redis
+ node "SSM endpoints optionnels\nSG-SSM" as SSM
+}
+cloud "AWS / S3 / CloudWatch" as AWS
+cloud "Gmail" as Gmail
+Client --> ALB : TCP 443 / 80 redirect
+ALB --> App : TCP 8080
+App --> DB : TCP 3306
+App --> Redis : TCP 6379
+App --> SSM : TCP 443
+App --> NAT : TCP 443 / 80 option / SMTP
+NAT --> AWS : HTTPS
+NAT --> Gmail : 587 ou 465
+note bottom : Cible Terraform, non déployée. Transition des règles existantes obligatoire.
+@enduml

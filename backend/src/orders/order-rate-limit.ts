@@ -1,6 +1,6 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import type { RedisClientType } from 'redis';
-import { checkGuestAttempts } from '../shared/guest-rate-limit.js';
+import { checkSharedGuestAttempts } from '../shared/guest-rate-limit.js';
 import { hashSecret, limit, rejectRate } from './order-protection.js';
 
 @Injectable()
@@ -14,8 +14,8 @@ export class OrderRateLimit implements OnModuleDestroy {
     const key=`smartcafe:${process.env.DB_DATABASE??'smartcafe_db'}:orders:ip:${hashSecret(ip)}`;
     let n:number|undefined;
     if(this.client?.isReady){try{n=Number(await this.client.eval("local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]); end; return n",{keys:[key],arguments:['60000']}));}catch{/* DB enforces critical session limits independently */}}
-    if(n!==undefined&&Number.isFinite(n)){if(n>max)rejectRate();return;}
-    checkGuestAttempts('order-ip',ip,max,60000);
+    if(n!==undefined&&Number.isFinite(n)&&n>max)rejectRate();
+    await checkSharedGuestAttempts('order-ip',ip,max,60000);
   }
   onModuleDestroy(){this.closing=true;try{this.client?.destroy();}catch{/* already closed */}}
 }

@@ -8,7 +8,7 @@ export type OrderStatus = "en_attente" | "acceptee" | "en_preparation" | "prete"
 export type ReservationStatus = "confirmee" | "en_attente" | "refusee" | "annulee" | "terminee" | "arrivee";
 
 export interface Product { id: string; name: string; description: string; price: number; costPrice?: number | null; category: Category; image: string; bestseller?: boolean; available: boolean; stockQuantity?: number | null; }
-export interface CafeTable { id: string; number: number; seats: number; status: TableStatus; cleanliness?: "propre" | "a_nettoyer" | "nettoyage_en_cours"; zone: string; layoutX?: number | null; layoutY?: number | null; tableShape?: 'ronde' | 'rectangulaire'; serverId?: string; }
+export interface CafeTable { id: string; number: number; seats: number; status: TableStatus; cleanliness?: "propre" | "a_nettoyer" | "nettoyage_en_cours"; zone: string; layoutX?: number | null; layoutY?: number | null; tableShape?: 'ronde' | 'rectangulaire'; serverId?: string; occupiedSince?:string|null; }
 export interface Reservation { id: string; reference?: string; clientName: string; email?: string; date: string; time: string; people: number; tableId: string; status: ReservationStatus; }
 export interface OrderItem { productId: string; qty: number; }
 export interface Order { id: string; tableId?: string; clientName: string; items: OrderItem[]; status: OrderStatus; paymentStatus?: "non_paye" | "partiel" | "paye" | "rembourse"; createdAt: string; }

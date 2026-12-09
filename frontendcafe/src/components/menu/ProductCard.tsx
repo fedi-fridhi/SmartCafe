@@ -10,20 +10,27 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatPrice, useStore } from "@/lib/store";
+import {flavorsForProduct,flavorKey,selectedFlavor} from '@/lib/coffee-flavors';
+import type {DrinkOption} from '@/services/api';
 import { categoryLabels, type Product } from "@/data/mock";
 
 export function ProductCard({ product, locked=false }: { product: Product; locked?:boolean }) {
-  const { addToCart, cart } = useStore();
+  const { addToCart, cart,coffeeFlavors=[] } = useStore();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [option,setOption]=useState<DrinkOption>('standard');
+  const flavors=flavorsForProduct(coffeeFlavors,product);
+  const choice=selectedFlavor(coffeeFlavors,product,option);
+  const optionValid=option==='standard'||!!choice;
 
   function addProduct() {
-    if (!product.available || locked) return;
-    const alreadyInCart = cart.find(line => line.productId === product.id)?.qty ?? 0;
+    if (!product.available || locked || !optionValid) return;
+    const alreadyInCart = cart.filter(line=>line.productId===product.id).reduce((sum,line)=>sum+line.qty,0);
     if (product.stockQuantity !== null && product.stockQuantity !== undefined && alreadyInCart >= product.stockQuantity) {
       toast.error('Stock disponible insuffisant pour ce produit');
       return;
     }
-    addToCart(product.id);
+    addToCart(product.id,product.category==='cafes'?option:'standard');
+    setOption('standard');
     toast.success(`${product.name} ajouté au panier`);
     setDetailsOpen(false);
   }
@@ -54,7 +61,7 @@ export function ProductCard({ product, locked=false }: { product: Product; locke
           <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{product.description}</p>
           <div className="mt-4 flex items-center justify-between gap-2">
             <span className="font-semibold">{formatPrice(product.price)}</span>
-            <Button size="sm" disabled={!product.available||locked} onClick={addProduct}>
+            <Button size="sm" disabled={!product.available||locked} onClick={()=>product.category==='cafes'?setDetailsOpen(true):addProduct()}>
               <Plus className="h-4 w-4" /> {product.available ? "Ajouter" : "Indisponible"}
             </Button>
           </div>
@@ -82,10 +89,11 @@ export function ProductCard({ product, locked=false }: { product: Product; locke
               {product.stockQuantity !== null && product.stockQuantity !== undefined && <span className="w-fit rounded-full border border-[#dec8b0] px-3 py-1 text-xs font-medium text-[#72543f]">{product.stockQuantity === 0 ? 'Rupture de stock' : `${product.stockQuantity} disponible(s)`}</span>}
               {product.bestseller && <span className="w-fit rounded-full bg-[#f4e0cb] px-3 py-1 text-xs font-semibold text-[#785032]">★ Coup de cœur</span>}
               <div className="flex items-center justify-between gap-3 border-t border-[#eadbcb] pt-4">
-                <span className="text-2xl font-bold text-[#2b1b15]">{formatPrice(product.price)}</span>
+                <span className="text-2xl font-bold text-[#2b1b15]">{formatPrice(product.price+(choice?.price??0))}</span>
                 <span className={`text-xs font-medium ${product.available ? "text-emerald-700" : "text-rose-700"}`}>{product.available ? "Disponible" : "Indisponible"}</span>
               </div>
-              <Button className="w-full rounded-xl" disabled={!product.available||locked} onClick={addProduct}>
+              {product.category==='cafes'&&(flavors.length>0||!optionValid)&&<label className="block text-sm">Arôme / personnalisation<select className="mt-1 w-full rounded-lg border bg-white p-2" value={option} onChange={e=>setOption(e.target.value as DrinkOption)}><option value="standard">Sans arôme</option>{!optionValid&&<option value={option} disabled>Arôme indisponible</option>}{flavors.map(f=><option key={f.id} value={flavorKey(f.id)}>{f.name} (+{formatPrice(f.price)})</option>)}</select></label>}
+              <Button className="w-full rounded-xl" disabled={!product.available||locked||!optionValid} onClick={addProduct}>
                 <ShoppingBag className="mr-2 h-4 w-4" /> {product.available ? "Ajouter au panier" : "Produit indisponible"}
               </Button>
             </div>

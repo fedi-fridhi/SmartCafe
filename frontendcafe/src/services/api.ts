@@ -11,9 +11,9 @@ const apiOrigin = new URL(API_URL, typeof window === 'undefined' ? 'http://local
 function normalizeProduct<T extends { image: string }>(product: T): T {
   let image = product.image || "";
   if (/^https?:\/\/(localhost|127\.0\.0\.1):3000\//i.test(image)) {
-    image = image.replace(/^https?:\/\/(localhost|127\.0\.0\.1):3000/i, apiOrigin);
+    image = image.replace(/^https?:\/\/(localhost|127\.0\.0\.1):3000/i, API_URL.startsWith('/')?'':apiOrigin);
   } else if (image.startsWith("/images/")) {
-    image = `${apiOrigin}${image}`;
+    image = API_URL.startsWith('/')?image:`${apiOrigin}${image}`;
   }
   return { ...product, image };
 }
@@ -62,7 +62,9 @@ export interface ServerAccount {
   active: boolean;
   createdAt: string;
 }
-export type DrinkOption = 'standard' | 'lait_avoine' | 'caramel' | 'chocolat';
+export type DrinkOption = 'standard' | 'lait_avoine' | 'caramel' | 'chocolat' | `flavor:${number}`;
+export interface CoffeeFlavor {id:number;name:string;price:number;active:boolean;productIds:string[];}
+export type CoffeeFlavorInput=Omit<CoffeeFlavor,'id'>;
 export interface ProductInput {
   name: string;
   description: string;
@@ -85,6 +87,7 @@ export interface TableRecord {
   layoutX: number | null;
   layoutY: number | null;
   tableShape: 'ronde' | 'rectangulaire';
+  occupiedSince?:string|null;
 }
 
 export interface ReservationRecord {
@@ -132,7 +135,7 @@ export interface OrderRecord {
   paidAmount?: number;
   paymentRequest?: {reference:string;status:string;method:string;totalAmount:number} | null;
   total: number;
-  items: Array<{ productId: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }>;
+  items: Array<{ productId: string; productName: string; flavorName?:string|null;flavorPrice?:number|null;unitPrice: number; quantity: number; lineTotal: number }>;
   createdAt: string;
 }
 
@@ -304,7 +307,7 @@ export const api = {
   guestApproval: () => http<{approval:OrderApproval|null}>('/orders/approvals/guest'),
   decideApproval: (id:number,accept:boolean,reason?:string) => http<{approval:OrderApproval}>(`/orders/approvals/${id}`,{method:'PATCH',body:JSON.stringify({accept,reason})}),
   createStaffOrder: (order:{tableId:number;requestKey:string;largeOrderReason:string;items:Array<{productId:string;quantity:number}>}) => http<OrderSubmission>('/orders',{method:'POST',body:JSON.stringify(order)}),
-  tablePerformance: (from:string,to:string) => http<Array<{tableNumber:number; bookings:number; bookedGuests:number; orders:number; revenue:number; tips:number; averageBasket:number|null; costOfGoods:number|null; grossProfit:number|null; occupancyMinutes:number; occupancyRate:number; averageOccupationMinutes:number|null}>>('/orders/table-performance?'+new URLSearchParams({from,to})),
+  tablePerformance: (from:string,to:string) => http<Array<{tableNumber:number; bookings:number; bookedGuests:number; orders:number; revenue:number; receipts:number; refunds:number; netReceipts:number; tips:number; averageBasket:number|null; costOfGoods:number|null; grossProfit:number|null; occupancyMinutes:number; occupancyRate:number; averageOccupationMinutes:number|null}>>('/orders/table-performance?'+new URLSearchParams({from,to})),
   managedProducts: () => http<Array<mock.Product & {costPrice:number|null}>>('/products/managed'),
   requestTpePayment: (orderId: number, method: 'CASH' | 'CARD_TPE', tip: number) =>
     http<{ id: number; reference: string; method: 'CASH' | 'CARD_TPE'; initialAmount: number; tipAmount: number; totalAmount: number; status: string }>('/payments/request', { method: 'POST', body: JSON.stringify({ orderId, method, tip }) }),
@@ -321,6 +324,9 @@ export const api = {
     http<{ orderId: number; status: mock.OrderStatus; paymentStatus: 'partiel' | 'paye'; total: number; amount: number; remaining: number; receiptId: number }>(`/orders/${id}/payments`, { method: 'POST', body: JSON.stringify({ method, requestKey, tip, ...(cashReceived===undefined?{}:{cashReceived}), ...(amount !== undefined ? { amount } : {}) }) }),
   updateOrderStatus: (id: number, status: mock.OrderStatus) =>
     http<OrderRecord>(`/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  getCoffeeFlavors:()=>http<CoffeeFlavor[]>('/coffee-flavors'),
+  getManagedCoffeeFlavors:()=>http<CoffeeFlavor[]>('/coffee-flavors/managed'),
+  saveCoffeeFlavor:(input:CoffeeFlavorInput,id?:number)=>http<CoffeeFlavor>(id===undefined?'/coffee-flavors':`/coffee-flavors/${id}`,{method:id===undefined?'POST':'PATCH',body:JSON.stringify(input)}),
   getProducts: async () => (await http<mock.Product[]>("/products")).map(normalizeProduct),
   updateReservation: (id: number, reservation: Partial<{ visitorName: string; email: string; startsAt: string; partySize: number; tableId: number; durationMinutes: number }>) =>
     http<ReservationRecord>(`/reservations/${id}`, { method: "PATCH", body: JSON.stringify(reservation) }),

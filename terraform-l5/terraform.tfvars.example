@@ -2,8 +2,26 @@ region = "us-east-1"
 allowed_demo_cidr = "REPLACE_WITH_PUBLIC_IP/32"
 ssh_key_name = "REPLACE_WITH_EXISTING_AWS_KEYPAIR_NAME"
 instance_profile_name = "LabInstanceProfile"
-# Set DB_PASSWORD and JWT_SECRET as TF_VAR_db_password and TF_VAR_jwt_secret environment variables.
+# RDS password: TF_VAR_db_password (still appears in Terraform state, protect that state).
+# JWT/SMTP/Redis/runtime DB credentials: external SSM SecureString.
 
 # Existing PRIVATE buckets in the CURRENT AWS account.
 # s3_photos_bucket = "your-photos-bucket"
 # s3_deploy_bucket = "your-deploy-bucket"
+
+# Required for V30 secure deployment; obtain actual DNS/ACM and SSM permissions first.
+# public_app_url = "https://cafe.example.org"
+# acm_certificate_arn = "arn:aws:acm:us-east-1:ACCOUNT:certificate/ID"
+# runtime_parameter_name = "/smartcafe/production/runtime"
+# enable_asg = true
+# enable_legacy_app = true # staged migration, disable after two healthy ASG instances
+# enable_secure_elasticache = true
+# rds_multi_az = false # cost decision
+# enable_nat_gateway_per_az = false # paid alternative to the NAT EC2
+# enable_cloudwatch_monitoring = false
+
+# 049 — preserve an administrative recovery path until Session Manager works.
+# enable_ssh_recovery = false # only after actual SSM verification
+# ssh_recovery_cidr = "YOUR_ADMIN_PUBLIC_IPV4/32" # required if ALB is public and SSH remains enabled
+smtp_egress_port = 587 # SSM SMTP_PORT="587", SMTP_SECURE="false"; for 465 set true
+# enable_bootstrap_http = false # only after verifying Linux repositories use HTTPS

@@ -17,7 +17,7 @@ $changes = @()
 $conflicts = @()
 foreach ($entry in $entries) {
     $rel = [string]$entry.path
-    if ($rel -notmatch '^(backend/|frontendcafe/|documentation/diagrams/|HANDOVER\.md$|TEST_REPORT\.md$|CLEANUP_REPORT\.md$)' -or $rel -match '(^|/)\.\.(/|$)' -or [System.IO.Path]::IsPathRooted($rel)) { throw "Chemin inattendu: $rel" }
+    if ($rel -notmatch '^(backend/|frontendcafe/|documentation/(diagrams|audit)/|terraform-l5/|README\.md$|AGENTS\.md$|PROJECT_STATUS\.md$|DEMO_GUIDE\.md$|HANDOVER\.md$|TEST_REPORT\.md$|CLEANUP_REPORT\.md$)' -or $rel -match '(^|/)\.\.(/|$)|(^|/)node_modules(/|$)|\.tfstate|(^|/)\.terraform(/|$)|(^|/)\.env(?!\.example$)' -or [System.IO.Path]::IsPathRooted($rel)) { throw "Chemin inattendu: $rel" }
     $src = Join-Path $source $rel
     $dst = Join-Path $root $rel
     if (!(Test-Path -LiteralPath $src -PathType Leaf) -or (Get-NormalizedHash $src) -ne $entry.final) { throw "Archive incomplete ou modifiee: $rel" }
