@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { GuestNotificationsProvider, useGuestNotifications } from "@/lib/guest-notifications";
+import { GuestNotificationsProvider } from "@/lib/guest-notifications-provider";
+import { useGuestNotifications } from "@/lib/guest-notifications";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 const { api, store, navigate } = vi.hoisted(() => ({
   api: {
@@ -11,11 +12,16 @@ const { api, store, navigate } = vi.hoisted(() => ({
     guestReceipts: vi.fn(),
     restoreGuestSession: vi.fn(),
     guestApproval: vi.fn(),
-    saveGuestBooking:vi.fn(),
-    saveGuestOrder:vi.fn(),
-    clearGuestSession:vi.fn(),
+    saveGuestBooking: vi.fn(),
+    saveGuestOrder: vi.fn(),
+    clearGuestSession: vi.fn(),
   },
-  store: { role: null as null | "client", authLoading:false, clearCart:vi.fn(),setOrders:vi.fn() },
+  store: {
+    role: null as null | "client",
+    authLoading: false,
+    clearCart: vi.fn(),
+    setOrders: vi.fn(),
+  },
   navigate: vi.fn(),
 }));
 vi.mock("@/services/api", () => ({ api }));
@@ -35,8 +41,8 @@ function Fixture() {
         Vérifier B
       </button>
       <button onClick={() => void g.refreshBooking()}>Actualiser</button>
-      <button onClick={()=>void g.refreshApproval()}>Actualiser demande</button>
-      <button onClick={()=>void g.quit()}>Quitter</button>
+      <button onClick={() => void g.refreshApproval()}>Actualiser demande</button>
+      <button onClick={() => void g.quit()}>Quitter</button>
       <span>{g.bookingStatus?.status}</span>
     </>
   );
@@ -46,11 +52,11 @@ beforeEach(() => {
   store.role = null;
   api.findGuestReference.mockResolvedValue({ reference: "SC-A", status: "en_attente" });
   api.guestComplaints.mockResolvedValue([]);
-  api.restoreGuestSession.mockResolvedValue({booking:null,order:null});
-  api.guestApproval.mockResolvedValue({approval:null});
-  api.saveGuestBooking.mockResolvedValue({ok:true});
-  api.saveGuestOrder.mockResolvedValue({ok:true});
-  api.clearGuestSession.mockResolvedValue({ok:true});
+  api.restoreGuestSession.mockResolvedValue({ booking: null, order: null });
+  api.guestApproval.mockResolvedValue({ approval: null });
+  api.saveGuestBooking.mockResolvedValue({ ok: true });
+  api.saveGuestOrder.mockResolvedValue({ ok: true });
+  api.clearGuestSession.mockResolvedValue({ ok: true });
   navigate.mockResolvedValue(undefined);
   localStorage.clear();
 });
@@ -97,31 +103,67 @@ it("clears the previous guest scope and ignores a stale response", async () => {
   expect(screen.queryByText("SC-A")).toBeNull();
 });
 
-it("restores a verified cookie scope and clears it, the cart and notification bell on quit",async()=>{
- api.restoreGuestSession.mockResolvedValue({booking:{reference:"SC-A",code:"ABCD234567"},order:null});
- render(<GuestNotificationsProvider><Fixture/></GuestNotificationsProvider>);
- await screen.findByRole("button",{name:"Notifications (1 non lues)"});
- expect(api.saveGuestBooking).not.toHaveBeenCalled();
- fireEvent.click(screen.getByText("Quitter"));
- await waitFor(()=>expect(screen.queryByRole("button",{name:/Notifications/})).toBeNull());
- expect(api.clearGuestSession).toHaveBeenCalledTimes(1);expect(store.clearCart).toHaveBeenCalled();expect(localStorage.length).toBe(0);
+it("restores a verified cookie scope and clears it, the cart and notification bell on quit", async () => {
+  api.restoreGuestSession.mockResolvedValue({
+    booking: { reference: "SC-A", code: "ABCD234567" },
+    order: null,
+  });
+  render(
+    <GuestNotificationsProvider>
+      <Fixture />
+    </GuestNotificationsProvider>,
+  );
+  await screen.findByRole("button", { name: "Notifications (1 non lues)" });
+  expect(api.saveGuestBooking).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Quitter"));
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Notifications/ })).toBeNull());
+  expect(api.clearGuestSession).toHaveBeenCalledTimes(1);
+  expect(store.clearCart).toHaveBeenCalled();
+  expect(localStorage.length).toBe(0);
 });
-it("removes the persisted scope on terminal booking status without hiding the terminal message",async()=>{
- render(<GuestNotificationsProvider><Fixture/></GuestNotificationsProvider>);fireEvent.click(screen.getByText("Vérifier A"));
- await waitFor(()=>expect(api.saveGuestBooking).toHaveBeenCalled());
- api.findGuestReference.mockResolvedValue({reference:"SC-A",status:"terminee"});fireEvent.click(screen.getByText("Actualiser"));
- await waitFor(()=>expect(api.clearGuestSession).toHaveBeenCalledWith("booking"));expect(screen.getByText("terminee")).toBeVisible();
+it("removes the persisted scope on terminal booking status without hiding the terminal message", async () => {
+  render(
+    <GuestNotificationsProvider>
+      <Fixture />
+    </GuestNotificationsProvider>,
+  );
+  fireEvent.click(screen.getByText("Vérifier A"));
+  await waitFor(() => expect(api.saveGuestBooking).toHaveBeenCalled());
+  api.findGuestReference.mockResolvedValue({ reference: "SC-A", status: "terminee" });
+  fireEvent.click(screen.getByText("Actualiser"));
+  await waitFor(() => expect(api.clearGuestSession).toHaveBeenCalledWith("booking"));
+  expect(screen.getByText("terminee")).toBeVisible();
 });
 
-it('restores the private approval scope, shows its notification and follows a changed status without page reload',async()=>{
-  const pending={id:45,tableId:3,tableNumber:6,customerName:'Test',items:[],amount:20,balance:70,reason:'Plafond',status:'pending',expiresAt:'2026-12-08T20:10:00Z',createdAt:'2026-12-08T20:00:00Z',decidedAt:null,decisionReason:null};
-  api.guestApproval.mockResolvedValue({approval:pending});
-  render(<GuestNotificationsProvider><Fixture/></GuestNotificationsProvider>);
-  await screen.findByRole('button',{name:'Notifications (1 non lues)'});
-  api.guestApproval.mockResolvedValue({approval:{...pending,status:'refused',decisionReason:'Test'}});
-  fireEvent.click(screen.getByText('Actualiser demande'));
-  fireEvent.click(await screen.findByRole('button',{name:'Notifications (2 non lues)'}));
-  fireEvent.click(screen.getByRole('button',{name:/Commande refusée/}));
-  await waitFor(()=>expect(navigate).toHaveBeenCalledWith({to:'/menu'}));
+it("restores the private approval scope, shows its notification and follows a changed status without page reload", async () => {
+  const pending = {
+    id: 45,
+    tableId: 3,
+    tableNumber: 6,
+    customerName: "Test",
+    items: [],
+    amount: 20,
+    balance: 70,
+    reason: "Plafond",
+    status: "pending",
+    expiresAt: "2026-12-08T20:10:00Z",
+    createdAt: "2026-12-08T20:00:00Z",
+    decidedAt: null,
+    decisionReason: null,
+  };
+  api.guestApproval.mockResolvedValue({ approval: pending });
+  render(
+    <GuestNotificationsProvider>
+      <Fixture />
+    </GuestNotificationsProvider>,
+  );
+  await screen.findByRole("button", { name: "Notifications (1 non lues)" });
+  api.guestApproval.mockResolvedValue({
+    approval: { ...pending, status: "refused", decisionReason: "Test" },
+  });
+  fireEvent.click(screen.getByText("Actualiser demande"));
+  fireEvent.click(await screen.findByRole("button", { name: "Notifications (2 non lues)" }));
+  fireEvent.click(screen.getByRole("button", { name: /Commande refusée/ }));
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/menu" }));
   expect(localStorage.length).toBe(0);
 });

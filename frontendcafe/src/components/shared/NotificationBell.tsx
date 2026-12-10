@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, ChevronRight, Trash2, Check } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -56,8 +56,8 @@ function BellPanel({
   busy?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [filter,setFilter]=useState("all");
-  const [confirmDelete,setConfirmDelete]=useState<"all"|"read"|null>(null);
+  const [filter, setFilter] = useState("all");
+  const [confirmDelete, setConfirmDelete] = useState<"all" | "read" | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -141,8 +141,67 @@ function BellPanel({
               Tout lire
             </Button>
           </div>
-          <div className="flex flex-wrap gap-2 border-b p-2"><select aria-label="Filtrer les notifications" value={filter} onChange={e=>setFilter(e.target.value)} className="rounded border bg-background p-1 text-sm"><option value="all">Toutes</option><option value="unread">Non lues</option><option value="read">Lues</option></select>{remove&&<><Button size="sm" variant="ghost" disabled={busy||!items.some(n=>n.readAt)} onClick={()=>setConfirmDelete("read")}>Supprimer les lues</Button><Button size="sm" variant="ghost" disabled={busy||!items.length} onClick={()=>setConfirmDelete("all")}>Tout supprimer</Button></>}</div>
-          {confirmDelete&&remove&&<div role="alertdialog" aria-label="Confirmer la suppression" className="border-b p-3 text-sm"><p>Supprimer {confirmDelete==="all"?"toutes les notifications":"les notifications lues"} ? Les données métier sont conservées.</p><div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>setConfirmDelete(null)}>Annuler</Button><Button size="sm" variant="destructive" onClick={()=>{void remove(confirmDelete).then(()=>setConfirmDelete(null)).catch(()=>toast.error("Suppression impossible."));}}>Confirmer</Button></div></div>}
+          <div className="flex flex-wrap gap-2 border-b p-2">
+            <select
+              aria-label="Filtrer les notifications"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="rounded border bg-background p-1 text-sm"
+            >
+              <option value="all">Toutes</option>
+              <option value="unread">Non lues</option>
+              <option value="read">Lues</option>
+            </select>
+            {remove && (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy || !items.some((n) => n.readAt)}
+                  onClick={() => setConfirmDelete("read")}
+                >
+                  Supprimer les lues
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy || !items.length}
+                  onClick={() => setConfirmDelete("all")}
+                >
+                  Tout supprimer
+                </Button>
+              </>
+            )}
+          </div>
+          {confirmDelete && remove && (
+            <div
+              role="alertdialog"
+              aria-label="Confirmer la suppression"
+              className="border-b p-3 text-sm"
+            >
+              <p>
+                Supprimer{" "}
+                {confirmDelete === "all" ? "toutes les notifications" : "les notifications lues"} ?
+                Les données métier sont conservées.
+              </p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => setConfirmDelete(null)}>
+                  Annuler
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => {
+                    void remove(confirmDelete)
+                      .then(() => setConfirmDelete(null))
+                      .catch(() => toast.error("Suppression impossible."));
+                  }}
+                >
+                  Confirmer
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="overflow-y-auto overscroll-contain p-3">
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -155,24 +214,54 @@ function BellPanel({
             {items.length === 0 && !error && (
               <p className="p-2 text-sm text-muted-foreground">Aucune notification.</p>
             )}
-            {items.filter(n=>filter==="all"||(filter==="read"?!!n.readAt:!n.readAt)).map((n) => (
-              <div key={n.id} className="flex items-start gap-1"><button
-                type="button"
-                disabled={busy}
-                onClick={() => void activate(n)}
-                className={`mb-2 flex w-full items-start gap-2 rounded-lg border p-3 text-left text-sm hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring ${n.readAt ? "bg-card" : "bg-secondary/50"}`}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{n.title}</span>
-                  <span className="block break-words">{n.message}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {formatDateTime(n.createdAt)}
-                  </span>
-                  {!n.readAt && <span className="mt-1 block text-xs font-medium">Non lue</span>}
-                </span>
-                <ChevronRight className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>{!n.readAt&&<Button size="sm" variant="ghost" aria-label="Marquer comme lue" disabled={busy} onClick={()=>void read(n.id).catch(()=>toast.error("Lecture impossible."))}><Check className="h-4 w-4"/></Button>}{remove&&<Button size="sm" variant="ghost" aria-label="Supprimer la notification" disabled={busy} onClick={()=>void remove(n.id).catch(()=>toast.error("Suppression impossible."))}><Trash2 className="h-4 w-4"/></Button>}</div>
-            ))}
+            {items
+              .filter((n) => filter === "all" || (filter === "read" ? !!n.readAt : !n.readAt))
+              .map((n) => (
+                <div key={n.id} className="flex items-start gap-1">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void activate(n)}
+                    className={`mb-2 flex w-full items-start gap-2 rounded-lg border p-3 text-left text-sm hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring ${n.readAt ? "bg-card" : "bg-secondary/50"}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{n.title}</span>
+                      <span className="block break-words">{n.message}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {formatDateTime(n.createdAt)}
+                      </span>
+                      {!n.readAt && <span className="mt-1 block text-xs font-medium">Non lue</span>}
+                    </span>
+                    <ChevronRight className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
+                  </button>
+                  {!n.readAt && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label="Marquer comme lue"
+                      disabled={busy}
+                      onClick={() =>
+                        void read(n.id).catch(() => toast.error("Lecture impossible."))
+                      }
+                    >
+                      <Check className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {remove && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label="Supprimer la notification"
+                      disabled={busy}
+                      onClick={() =>
+                        void remove(n.id).catch(() => toast.error("Suppression impossible."))
+                      }
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
           </div>
         </section>
       )}
@@ -190,7 +279,7 @@ function GuestBell() {
       items={notes}
       count={notes.filter((n) => !n.readAt).length}
       read={async (id) => read(id === undefined ? undefined : String(id))}
-      remove={async target=>removeNotes(String(target))}
+      remove={async (target) => removeNotes(String(target))}
     />
   );
 }
@@ -203,7 +292,7 @@ function AccountBell({ role }: { role: Role }) {
   const seen = useRef<Set<number> | null>(null);
   const request = useRef(0);
   const lock = useRef(false);
-  async function refresh() {
+  const refresh = useCallback(async () => {
     const seq = ++request.current;
     const [list, unread, periods] = await Promise.allSettled([
       api.notificationsFor(role),
@@ -226,13 +315,14 @@ function AccountBell({ role }: { role: Role }) {
         ? "Notifications temporairement indisponibles."
         : "",
     );
-  }
+  }, [role]);
   useEffect(() => {
+    const generation = request;
     void refresh();
     return () => {
-      request.current++;
+      generation.current++;
     };
-  }, [role]);
+  }, [refresh]);
   useLiveUpdates(refresh);
   async function read(id?: string | number) {
     if (lock.current) throw new Error("Action en cours");
@@ -258,7 +348,27 @@ function AccountBell({ role }: { role: Role }) {
       setBusy(false);
     }
   }
-  async function remove(target:string|number){if(lock.current)throw new Error('Action en cours');lock.current=true;setBusy(true);try{await api.deleteNotifications(role,target==='all'||target==='read'?target:Number(target));request.current++;setItems(old=>old.filter(n=>target==='all'?false:target==='read'?!n.readAt:n.id!==Number(target)));await refresh();}finally{lock.current=false;setBusy(false);}}
+  async function remove(target: string | number) {
+    if (lock.current) throw new Error("Action en cours");
+    lock.current = true;
+    setBusy(true);
+    try {
+      await api.deleteNotifications(
+        role,
+        target === "all" || target === "read" ? target : Number(target),
+      );
+      request.current++;
+      setItems((old) =>
+        old.filter((n) =>
+          target === "all" ? false : target === "read" ? !n.readAt : n.id !== Number(target),
+        ),
+      );
+      await refresh();
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
   return (
     <BellPanel
       items={items.map((n) => ({ ...n, destination: notificationDestination(role, n) }))}

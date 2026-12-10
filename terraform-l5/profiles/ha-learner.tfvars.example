@@ -1,0 +1,14 @@
+enable_legacy_app             = false
+enable_asg                    = true
+app_asg_max_size              = 4
+nat_mode                      = "dual_instance_ha"
+enable_nat_failover           = false # Opt in only after IAM and SSM egress proof tests.
+enable_cloudwatch_monitoring  = true
+enable_extended_monitoring    = true
+enable_alerts                 = true
+alert_emails                  = []
+external_redis_tls_ready      = false # Set true only after external Redis is verified, or provision secure ElastiCache separately.
+multi_instance_validation_ack = false # Deliberate guard; see guide.
+rds_multi_az                  = false
+rds_deletion_protection       = true
+enable_ssh_recovery           = false

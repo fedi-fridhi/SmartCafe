@@ -15,11 +15,12 @@ resource "aws_db_instance" "mysql" {
   publicly_accessible     = false
   storage_encrypted       = true
   multi_az                = var.rds_multi_az
+  max_allocated_storage   = var.rds_max_allocated_storage
   backup_retention_period = var.backup_retention_days
   backup_window           = "02:00-03:00"
   maintenance_window      = "sun:04:00-sun:05:00"
 
-  deletion_protection       = false
+  deletion_protection       = var.rds_deletion_protection
   skip_final_snapshot       = false
   final_snapshot_identifier = "${var.project_prefix}-final-${random_id.bucket.hex}"
   apply_immediately         = false

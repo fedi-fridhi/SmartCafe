@@ -1,0 +1,11 @@
+{
+    "enable_asg":  false,
+    "enable_legacy_app":  true,
+    "rds_deletion_protection":  false,
+    "demo_extra_cidrs":  [
+                             "0.0.0.0/0"
+                         ],
+    "enable_cloudwatch_monitoring":  true,
+    "l6_detailed_monitoring":  true,
+    "enable_ssh_recovery":  false
+}

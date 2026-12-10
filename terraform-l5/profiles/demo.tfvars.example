@@ -1,0 +1,9 @@
+enable_legacy_app            = true
+enable_asg                   = false
+nat_mode                     = "single_instance"
+enable_cloudwatch_monitoring = true
+enable_alerts                = true
+alert_emails                 = [] # Fill locally, confirm SNS subscription.
+rds_multi_az                 = false
+rds_deletion_protection      = true
+enable_ssh_recovery          = false

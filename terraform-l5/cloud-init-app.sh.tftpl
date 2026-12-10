@@ -23,7 +23,17 @@ echo '[SmartCafe L5] Bootstrap started'
 echo 'Application release: ${release_md5}'
 # Wait for outbound connectivity through NAT.
 retry curl -fsSL --connect-timeout 10 --max-time 30 -o /dev/null https://rpm.nodesource.com/setup_22.x
+echo "[SmartCafe L5] Installing SSM Agent"
+
+if ! rpm -q amazon-ssm-agent >/dev/null 2>&1; then
+  retry dnf install -y https://s3.us-east-1.amazonaws.com/amazon-ssm-us-east-1/latest/linux_amd64/amazon-ssm-agent.rpm
+fi
+
+rpm -q amazon-ssm-agent
+systemctl daemon-reload
 systemctl enable --now amazon-ssm-agent
+
+echo "[SmartCafe L5] SSM Agent started"
 retry dnf install -y unzip nginx mariadb105
 if ! command -v aws >/dev/null; then
   retry curl -fsSL --connect-timeout 10 --max-time 180 -o /tmp/awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip

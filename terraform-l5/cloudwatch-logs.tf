@@ -8,7 +8,7 @@ locals {
     system         = "/var/log/smartcafe-l6/system.jsonl"
     bootstrap      = "/var/log/smartcafe-l6/bootstrap.jsonl"
   }
-  l6_agent_config = jsonencode({
+  l6_agent_config = jsonencode(merge({
     agent = { region = var.region, run_as_user = "root" }
     logs = { force_flush_interval = 5, logs_collected = { files = { collect_list = [
       for name, group in aws_cloudwatch_log_group.l6 : {
@@ -17,7 +17,7 @@ locals {
         log_stream_name = "{instance_id}"
       }
     ] } } }
-  })
+  }, var.enable_guest_metrics ? { metrics = { namespace = "SmartCafe/${var.project_prefix}/Host", append_dimensions = var.enable_asg ? tomap({ AutoScalingGroupName = "$${aws:AutoScalingGroupName}" }) : tomap({ InstanceId = "$${aws:InstanceId}" }), aggregation_dimensions = var.enable_asg ? [["AutoScalingGroupName"]] : [["InstanceId"]], metrics_collected = { mem = { measurement = ["mem_used_percent"], metrics_collection_interval = 60 }, disk = { measurement = ["used_percent"], resources = ["/"], metrics_collection_interval = 60 } } } } : {}))
 }
 variable "l6_log_retention_days" {
   type        = number
@@ -62,7 +62,7 @@ output "l6_runtime_parameter_name" {
 }
 # Runs after the existing HTTP readiness check. Failure is visible, never hidden as a successful L6.
 resource "terraform_data" "l6_ready" {
-  count            = var.enable_cloudwatch_monitoring ? 1 : 0
+  count            = var.enable_cloudwatch_monitoring && var.enable_legacy_app && !var.enable_asg ? 1 : 0
   triggers_replace = [aws_instance.app[0].id, sha256(local.l6_agent_config), filesha256("${path.module}/scripts/l6-wait-logs.ps1")]
   depends_on       = [terraform_data.demo_ready, aws_cloudwatch_log_group.l6]
   provisioner "local-exec" {

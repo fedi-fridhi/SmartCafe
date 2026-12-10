@@ -1,0 +1,72 @@
+name: Validate SmartCafe (no AWS deployment)
+on:
+  pull_request:
+    branches: [smartcafe-final, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  terraform-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+      - name: Python tests (mock AWS)
+        working-directory: terraform-l5
+        run: |
+          python -m pip install -r scripts/python/requirements.txt
+          python -m unittest discover -s scripts/python/tests -v
+          python scripts/python/package_lambda.py
+      - name: Package application locally
+        shell: pwsh
+        run: ./terraform-l5/scripts/02-package-app.ps1
+      - name: Terraform format
+        working-directory: terraform-l5
+        run: terraform fmt -check -diff
+      - name: Terraform validate (no backend, no AWS)
+        working-directory: terraform-l5
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Scan infrastructure configuration
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: terraform-l5
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Scan tracked files for prohibited artifacts and secret patterns
+        run: python scripts/check-tracked-security.py
+  application:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Backend
+        working-directory: backend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+          npm run lint
+          npm test -- --runInBand
+      - name: Frontend
+        working-directory: frontendcafe
+        run: |
+          bun install --frozen-lockfile
+          bunx tsc --noEmit
+          bun run lint -- --max-warnings 0
+          bun run test
+          NITRO_PRESET=node_server bun run build

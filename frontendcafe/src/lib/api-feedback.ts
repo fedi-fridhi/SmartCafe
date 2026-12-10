@@ -1,21 +1,47 @@
 /** Translate expected validation errors; never surface technical exception strings. */
-export function apiFeedback(status:number, payload: {message?: string|string[];code?:string}|null): string {
-  if(payload?.code==='DB_BUSY') return 'Le service est temporairement occupé. Réessayez dans quelques instants.';
-  if(status>=500) return 'Une difficulté technique est survenue. Réessayez plus tard.';
-  const raw=Array.isArray(payload?.message)?payload.message.join(' '):payload?.message;
-  const message=typeof raw==='string'?raw.trim():'';
-  if(/email must be an email|email must be a valid email|email invalide|adresse e-?mail invalide/i.test(message))return 'Veuillez saisir une adresse email valide.';
-  if(/(?:e-?mail|adresse e-?mail).*(?:already|déjà|existe)/i.test(message))return 'Cette adresse email est déjà utilisée.';
-  if(message==='Nom ou code incorrect' || message==='Référence ou code incorrect') return message;
-  if(/(?:code|otp).*(?:incorrect|invalide|expiré|invalid|expired)|(?:incorrect|invalide|expiré).*(?:code|otp)/i.test(message))return 'Le code de vérification est incorrect ou a expiré.';
-  if(/must not be empty|should not be empty|must be a string|must be longer than|must be shorter than|must match|must be an integer|must be one of|should not exist/i.test(message))return 'Veuillez vérifier les champs obligatoires et leur format.';
-  if(/SQLSTATE|ER_[A-Z_]+|QueryFailedError|\b(?:TypeError|ReferenceError|SyntaxError|ECONNREFUSED|ETIMEDOUT|EACCES)\b|\bSELECT\b.+\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\b.+\bSET\b|\bDELETE\s+FROM\b|\b(?:password|secret|token|authorization)\s*[:=]|\b(?:mysql|postgres):\/\/|\bat\s+\S+\s*\(|[A-Za-z]:\\|\/node_modules\/|[\r\n]/i.test(message))return 'Cette opération n’a pas pu aboutir. Veuillez réessayer.';
-  if(status===401) return 'Identifiants incorrects ou session expirée. Veuillez vous connecter.';
-  if(status===403 && !message) return 'Vous n’êtes pas autorisé à effectuer cette action.';
-  if(status===429 && !message) return 'Trop de tentatives. Réessayez dans quelques instants.';
+export function apiFeedback(
+  status: number,
+  payload: { message?: string | string[]; code?: string } | null,
+): string {
+  if (payload?.code === "DB_BUSY")
+    return "Le service est temporairement occupé. Réessayez dans quelques instants.";
+  if (status >= 500) return "Une difficulté technique est survenue. Réessayez plus tard.";
+  const raw = Array.isArray(payload?.message) ? payload.message.join(" ") : payload?.message;
+  const message = typeof raw === "string" ? raw.trim() : "";
+  if (
+    /email must be an email|email must be a valid email|email invalide|adresse e-?mail invalide/i.test(
+      message,
+    )
+  )
+    return "Veuillez saisir une adresse email valide.";
+  if (/(?:e-?mail|adresse e-?mail).*(?:already|déjà|existe)/i.test(message))
+    return "Cette adresse email est déjà utilisée.";
+  if (message === "Nom ou code incorrect" || message === "Référence ou code incorrect")
+    return message;
+  if (
+    /(?:code|otp).*(?:incorrect|invalide|expiré|invalid|expired)|(?:incorrect|invalide|expiré).*(?:code|otp)/i.test(
+      message,
+    )
+  )
+    return "Le code de vérification est incorrect ou a expiré.";
+  if (
+    /must not be empty|should not be empty|must be a string|must be longer than|must be shorter than|must match|must be an integer|must be one of|should not exist/i.test(
+      message,
+    )
+  )
+    return "Veuillez vérifier les champs obligatoires et leur format.";
+  if (
+    /SQLSTATE|ER_[A-Z_]+|QueryFailedError|\b(?:TypeError|ReferenceError|SyntaxError|ECONNREFUSED|ETIMEDOUT|EACCES)\b|\bSELECT\b.+\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\b.+\bSET\b|\bDELETE\s+FROM\b|\b(?:password|secret|token|authorization)\s*[:=]|\b(?:mysql|postgres):\/\/|\bat\s+\S+\s*\(|[A-Za-z]:\\|\/node_modules\/|[\r\n]/i.test(
+      message,
+    )
+  )
+    return "Cette opération n’a pas pu aboutir. Veuillez réessayer.";
+  if (status === 401) return "Identifiants incorrects ou session expirée. Veuillez vous connecter.";
+  if (status === 403 && !message) return "Vous n’êtes pas autorisé à effectuer cette action.";
+  if (status === 429 && !message) return "Trop de tentatives. Réessayez dans quelques instants.";
   // Only known, reviewed business messages can pass through. Unknown payloads are generic.
   if (publicMessages.has(message)) return message;
-  return 'Cette opération n’a pas pu aboutir. Vérifiez vos informations et réessayez.';
+  return "Cette opération n’a pas pu aboutir. Vérifiez vos informations et réessayez.";
 }
 
 const publicMessages = new Set<string>([
@@ -174,5 +200,5 @@ const publicMessages = new Set<string>([
   "Vérification e-mail non activée",
   "Vérifiez votre adresse e-mail avant de réserver.",
   "Vérifiez votre e-mail et votre autorisation de table.",
-  "État opérationnel invalide"
+  "État opérationnel invalide",
 ]);

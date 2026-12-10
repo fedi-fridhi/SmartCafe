@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NotificationNavigationProvider } from "@/lib/notification-navigation-provider";
 import { CustomerMessages } from "@/components/shared/CustomerMessages";
 import { NotificationBell } from "@/components/shared/NotificationBell";
 import {
-  NotificationNavigationProvider,
   useNotificationNavigation,
   notificationDestination,
   formatDateTime,
@@ -16,7 +16,7 @@ const { api, navigate } = vi.hoisted(() => ({
     notificationsFor: vi.fn(),
     notificationsCountFor: vi.fn(),
     readFor: vi.fn(),
-    deleteNotifications:vi.fn(),
+    deleteNotifications: vi.fn(),
     consumptionStatus: vi.fn(),
   },
   navigate: vi.fn(),
@@ -126,15 +126,41 @@ it("marks all notifications read", async () => {
   await screen.findByRole("button", { name: "Notifications (0 non lues)" });
 });
 
-it('routes approval alerts to the precise manager or client resource, never to barista',()=>{
- const n={kind:'approval_requested',resourceId:21,eventKey:'approval.request.21'};
- expect(notificationDestination('gerant',n)).toMatchObject({path:'/gerant',tab:'commandes',resource:'approval',id:'21'});
- expect(notificationDestination('barista',n)).toBeNull();
- expect(notificationDestination('client',{...n,kind:'approval_approved'})).toMatchObject({path:'/client',tab:'commandes',resource:'approval',id:'21'});
+it("routes approval alerts to the precise manager or client resource, never to barista", () => {
+  const n = { kind: "approval_requested", resourceId: 21, eventKey: "approval.request.21" };
+  expect(notificationDestination("gerant", n)).toMatchObject({
+    path: "/gerant",
+    tab: "commandes",
+    resource: "approval",
+    id: "21",
+  });
+  expect(notificationDestination("barista", n)).toBeNull();
+  expect(notificationDestination("client", { ...n, kind: "approval_approved" })).toMatchObject({
+    path: "/client",
+    tab: "commandes",
+    resource: "approval",
+    id: "21",
+  });
 });
 
-it("deletes an individual notification and confirms a group deletion",async()=>{
- api.deleteNotifications.mockImplementation(async()=>{api.notificationsFor.mockResolvedValue([]);api.notificationsCountFor.mockResolvedValue({count:0});});
- render(<NotificationBell role="gerant"/>);fireEvent.click(await screen.findByRole('button',{name:'Notifications (1 non lues)'}));await screen.findByText('Nouvelle réservation');fireEvent.click(screen.getByRole('button',{name:'Supprimer la notification'}));await waitFor(()=>expect(api.deleteNotifications).toHaveBeenCalledWith('gerant',1));await screen.findByText('Aucune notification.');
- cleanup();api.notificationsFor.mockResolvedValue([note]);api.notificationsCountFor.mockResolvedValue({count:1});render(<NotificationBell role="gerant"/>);fireEvent.click(await screen.findByRole('button',{name:'Notifications (1 non lues)'}));fireEvent.click(screen.getByRole('button',{name:'Tout supprimer'}));expect(screen.getByRole('alertdialog')).toBeVisible();fireEvent.click(screen.getByRole('button',{name:'Confirmer'}));await waitFor(()=>expect(api.deleteNotifications).toHaveBeenCalledWith('gerant','all'));
+it("deletes an individual notification and confirms a group deletion", async () => {
+  api.deleteNotifications.mockImplementation(async () => {
+    api.notificationsFor.mockResolvedValue([]);
+    api.notificationsCountFor.mockResolvedValue({ count: 0 });
+  });
+  render(<NotificationBell role="gerant" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Notifications (1 non lues)" }));
+  await screen.findByText("Nouvelle réservation");
+  fireEvent.click(screen.getByRole("button", { name: "Supprimer la notification" }));
+  await waitFor(() => expect(api.deleteNotifications).toHaveBeenCalledWith("gerant", 1));
+  await screen.findByText("Aucune notification.");
+  cleanup();
+  api.notificationsFor.mockResolvedValue([note]);
+  api.notificationsCountFor.mockResolvedValue({ count: 1 });
+  render(<NotificationBell role="gerant" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Notifications (1 non lues)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tout supprimer" }));
+  expect(screen.getByRole("alertdialog")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Confirmer" }));
+  await waitFor(() => expect(api.deleteNotifications).toHaveBeenCalledWith("gerant", "all"));
 });

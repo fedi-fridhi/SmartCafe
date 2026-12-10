@@ -34,8 +34,8 @@ resource "aws_lb" "public" {
 
   lifecycle {
     precondition {
-      condition     = var.enable_legacy_app && !var.enable_asg && var.runtime_parameter_name != ""
-      error_message = "Demo requires the single app instance and SSM runtime."
+      condition     = (var.enable_legacy_app || var.enable_asg) && var.runtime_parameter_name != ""
+      error_message = "At least one application mode and SSM runtime are required."
     }
   }
 }
@@ -69,8 +69,16 @@ resource "aws_lb_listener" "http" {
   port              = 80
   protocol          = "HTTP"
   default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.app.arn
+    type             = var.enable_https ? "redirect" : "forward"
+    target_group_arn = var.enable_https ? null : aws_lb_target_group.app.arn
+    dynamic "redirect" {
+      for_each = var.enable_https ? [1] : []
+      content {
+        port        = "443"
+        protocol    = "HTTPS"
+        status_code = "HTTP_301"
+      }
+    }
   }
 }
 
@@ -123,6 +131,9 @@ resource "aws_instance" "app" {
 
   depends_on = [
     aws_route_table_association.app,
+    aws_route.dual_manual,
+    aws_route.dual_automatic,
+    aws_vpc_endpoint.s3,
     aws_route_table_association.public,
     aws_s3_object.app,
     aws_vpc_security_group_egress_rule.app_external,
@@ -142,7 +153,9 @@ resource "aws_instance" "app" {
   }
 
   tags = {
-    Name = "${var.project_prefix}-app-private"
+    Name                = "${var.project_prefix}-app-private"
+    Role                = "smartcafe-app"
+    SmartCafeDeployment = var.project_prefix
   }
 }
 
@@ -195,17 +208,26 @@ resource "aws_launch_template" "app" {
   }
 
   user_data = base64encode(local.app_bootstrap)
+  monitoring {
+    enabled = var.enable_cloudwatch_monitoring && var.l6_detailed_monitoring
+  }
 
   tag_specifications {
     resource_type = "instance"
 
     tags = {
-      Name = "${var.project_prefix}-asg-app"
+      Name                = "${var.project_prefix}-asg-app"
+      Role                = "smartcafe-app"
+      SmartCafeDeployment = var.project_prefix
     }
   }
 
   lifecycle {
     create_before_destroy = true
+    precondition {
+      condition     = length(base64encode(local.app_bootstrap)) <= 21844
+      error_message = "EC2 user_data exceeds safe 16 KiB limit."
+    }
   }
 }
 
@@ -220,6 +242,9 @@ resource "aws_autoscaling_group" "app" {
   min_size                  = 2
   desired_capacity          = 2
   max_size                  = var.app_asg_max_size
+  default_instance_warmup   = 900
+  enabled_metrics           = ["GroupDesiredCapacity", "GroupInServiceInstances", "GroupTotalInstances"]
+  metrics_granularity       = "1Minute"
   target_group_arns         = [aws_lb_target_group.app.arn]
   health_check_type         = "ELB"
   health_check_grace_period = 900
@@ -242,16 +267,20 @@ resource "aws_autoscaling_group" "app" {
     ignore_changes = [desired_capacity]
 
     precondition {
-      condition     = var.enable_secure_elasticache && !var.enable_elasticache
-      error_message = "Le profil ASG requiert ElastiCache TLS et son URL rediss:// configuree dans le parametre SSM."
+      condition     = ((var.enable_secure_elasticache && !var.enable_elasticache) || var.external_redis_tls_ready) && var.multi_instance_validation_ack
+      error_message = "ASG requires shared TLS Redis in SSM and explicit acknowledgement of multi-instance validation prerequisites."
     }
   }
 
   depends_on = [
     aws_route_table_association.app,
+    aws_route.dual_manual,
+    aws_route.dual_automatic,
+    aws_vpc_endpoint.s3,
     aws_route_table_association.public,
     aws_s3_object.app,
     aws_lb_listener.http,
+    aws_lb_listener.https,
     aws_vpc_security_group_egress_rule.app_external,
     aws_vpc_security_group_egress_rule.app_mysql,
     aws_vpc_security_group_egress_rule.app_redis,

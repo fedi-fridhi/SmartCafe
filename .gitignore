@@ -88,3 +88,14 @@ playwright/.cache/
 
 # L6 generated evidence; review before sharing
 terraform-l5/l6-evidence/
+
+# Python and local HA validation
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.tfvars.json.local
+outputs-private.json
+ha-report.json
+*.tf.before-*
+*.tf.http-backup

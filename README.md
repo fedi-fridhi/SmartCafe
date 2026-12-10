@@ -1,154 +1,94 @@
-# SmartCafé V30 — état de la livraison 048 (09/12/2026)
+# SmartCafé — Application de gestion de café et infrastructure AWS
 
-Cette section remplace les conclusions historiques ci-dessous pour la version actuelle.
-Base de travail : copie cumulative 047 ; branche smartcafe-final. Aucune modification de la base réelle, aucun push, aucun apply/destroy. La livraison est partielle au sens de la validation de production.
+Projet universitaire Cloud & DevOps, profil L5/L6. Code métier V30/049 et infrastructure de démonstration HTTP V051 avec correctifs SSM/AMI. Cette copie candidate HA/DevSecOps n'a pas été déployée sur AWS.
 
-- Sécurité : session_version, revalidation Socket.IO toutes les 15 secondes, contrôle Origin/CSRF, quotas Guest atomiques partagés MySQL (Redis commandes maintenu).
-- Paiements : contrôle de la photographie du solde dans la fenêtre Serveur ; incident initial non reproduit en navigateur réel. Rentabilité : ventes reconnues au règlement complet et coûts historiques sur la même période ; encaissements et remboursements séparés, marge brute et non bénéfice net.
-- Migration 048 : guest_rate_windows et users.session_version. Appliquer après 047, après sauvegarde, avant démarrage. Aucun changement obligatoire du .env local ; vérifier les origines CORS et conserver les secrets.
-- Tests de cette intervention : 78 contrôles Node groupés + 1 nouveau test healthz ciblé = 79 contrôles distincts réussis ; 48 Vitest réussis ; TypeScript des deux côtés sans erreur. Socket.IO loopback réel avec base simulée. MySQL isolé bloqué (mysqld absent), Vite bloqué (lightningcss natif Linux absent), Jest standard bloqué (résolveur natif absent), npm registry inaccessible (DNS). Aucun test Gmail, SMS, Redis réel, navigateur E2E ou AWS réalisé. Les résultats historiques ci-dessous ne certifient pas 048.
-- Reste : véritable OTP SMS (fournisseur), inventaire Admin avant retrait, idempotence réservation complète, historique Guest exhaustif, validation des transactions/paiements et de la rentabilité en MySQL réel, TLS RDS, observabilité/logs, revue Terraform et déploiement autorisé. Pas de suppression de code métier ni changement de dépendances dans cette intervention.
-- Consulter documentation/audit/AUDIT_REPORT.md et TEST_REPORT.md pour la matrice et les tests. Les diagrammes 048 sont conceptuels et non rendus/testés.
+## Fonctionnalités
 
-## Validation locale de la version 048
+- Visiteur : catalogue, réservation, commande et suivi sécurisé, réclamation.
+- Client : compte, vérification e-mail, réservations, commandes, fidélité, reçus PDF et notifications.
+- Serveur : suivi du service, état/propreté des tables, autorisations, encaissement et clôture.
+- Barista : préparation des commandes et notifications.
+- Gérant : catalogue, arômes, tables, réservations, personnel, paiements, fidélité et réclamations.
+- Administrateur : comptes et rôles du personnel.
 
-Depuis le projet Windows, arrêter les processus, sauvegarder MySQL, appliquer la migration 048 après 047. Vérifier `SHOW COLUMNS FROM guest_rate_windows;` et `SHOW COLUMNS FROM users LIKE 'session_version';`. Puis dans deux terminaux `cd backend; npm run start:dev` et `cd frontendcafe; bun run dev` (chacun depuis la racine). Vérifier `GET /api/healthz` puis les parcours Guest, Client, Serveur, Gérant et Barista. Tester paiement partiel, paiement complet, archivage, notifications indépendantes, refus de table, approbation exceptionnelle et récupération du suivi par Gmail.
+Les montants sont en TND ; les horaires métier utilisent Africa/Tunis. Les fonctionnalités réellement disponibles doivent être vérifiées par parcours de test ; la création de récompense est raccordée à l’API existante ; le panier de saisie côté serveur reste une exigence métier à confirmer.
 
-Pour les tests : `npm ci` dans backend et `bun install --frozen-lockfile` dans frontendcafe seulement si les dépendances sont incompatibles. Backend `npm run build`, `npm test -- --runInBand --detectOpenHandles`, `node --test scripts/test-payment-staff.mjs scripts/test-reservation-live-consumption.mjs scripts/test-notification-ux.mjs scripts/test-order-security.mjs scripts/test-order-approvals.mjs scripts/test-table-email-access.mjs scripts/test-table-presence.mjs scripts/test-staff-history.mjs scripts/test-final-hardening.mjs scripts/test-live-revocation.mjs`. Frontend `bun run build`, `bun run test` (ou `node node_modules/vitest/vitest.mjs run`). Pour MySQL isolé : `node scripts/test-isolated-mysql.mjs order-approvals.e2e-spec.ts` ; installer le serveur MySQL de test et vérifier le script pour le chemin MYSQLD. Ne jamais pointer les tests vers smartcafe_db réelle.
+## Architecture
 
----
+React 19 / TanStack Start / Vite / Tailwind CSS → API NestJS 12 / TypeORM / MySQL 8. Socket.IO pour le temps réel, Redis optionnel, Nodemailer pour l'e-mail, PDFKit pour les reçus. Node.js 22 et Bun sont utilisés pour les builds.
 
-# Historique antérieur à 048 (non revalidé)
+AWS us-east-1 : VPC 10.20.0.0/16, 2 AZ, 6 sous-réseaux ; ALB HTTP 80 → Nginx 8080 sur une EC2 privée t3.small → frontend SSR 5173 et API 3000 ; RDS MySQL privée 3306, EC2 NAT t3.micro, S3 externe pour les images et le ZIP, SSM SecureString et Session Manager, CloudWatch L6. Le profil actif n'est pas HA : une seule EC2 applicative, un seul NAT, RDS Single-AZ. Les profils HA-LEARNER et PRODUCTION sont désormais configurés dans terraform-l5/profiles/ mais restent à valider. Voir [guide HA/DevSecOps](docs/HA-DEVSECOPS.md) et [rapport de validation](audit/HA-REPORT.md).
 
-# ☕ SmartCafé — Gestion intelligente d'un café
+## Arborescence utile
 
-Application web universitaire complète de gestion d'un café (réservations, tables, commandes en temps réel, paiements, pourboires, reçus PDF, fidélité, réclamations et rentabilité), déployable sur **AWS** avec **Terraform**.
-
-> **Documents de suivi** : [PROJECT_STATUS.md](PROJECT_STATUS.md) · [TEST_REPORT.md](TEST_REPORT.md) · [CLEANUP_REPORT.md](CLEANUP_REPORT.md) · [HANDOVER.md](HANDOVER.md) · [Décisions AWS](docs/evolution-20261204/AWS_DECISIONS.md)
-
----
-
-## 1. Rôles et fonctionnalités
-
-| Rôle | Fonctionnalités principales |
+| Dossier | Rôle |
 |---|---|
-| **Administrateur (`admin`)** | Création des comptes staff (`admin`, `gerant`, `barista`, `serveur`), attribution des rôles, activation/désactivation. |
-| **Gérant (`gerant`)** | Catalogue produits et coûts (`cost_price`), gestion des tables et serveurs, acceptation/refus des réservations, paiements/remboursements, pourboires, fidélité, réclamations, tableau de bord de rentabilité par table. |
-| **Barista (`barista`)** | Réception temps réel des commandes, cycle `en_attente → acceptee → en_preparation → prete`, notifications dédiées. |
-| **Serveur (`serveur`)** | État opérationnel et propreté des tables, service des commandes (`prete → servie`), encaissement espèces/carte, clôture de session et libération de table. |
-| **Client (`client`)** | Inscription avec unicité e-mail globale et vérification HMAC, réservations (`SC-...`), commandes, suivi temps réel, paiement carte/espèces + pourboires, reçus PDF, fidélité, réclamations, notifications. |
-| **Visiteur (`guest`)** | Consultation du menu, réservation sans compte (nom, prénom, e-mail vérifié, téléphone), suivi sécurisé par référence + code privé, annulation, commande invité, réclamation. |
+| `backend/` | API, migrations SQL, scripts, tests, images |
+| `frontendcafe/` | UI, routes, client API, tests |
+| `terraform-l5/` | Infrastructure L5/L6, cloud-init, packaging et monitoring |
+| `scripts/` | Contrôles locaux et outils de test |
+| `docs/`, `rapport-latex/` | Livrables et soutenance |
+| `documentation/`, `historique-L3/` | Historique fusionné, livrables L3 conservés |
+| `audit/` | Rapport, guide de déploiement et changelog de cette copie |
 
-Prix exprimés en **dinars tunisiens (TND / DT)** · Fuseau horaire métier : **`Africa/Tunis`**.
+Les anciens correctifs et installateurs ont été retirés. Les documents historiques ne sont pas des instructions actuelles. L6 est déjà intégré. Voir `audit/NETTOYAGE_FINAL.md` pour les décisions et tests de cette version.
 
----
+## Démarrage local (environnement isolé)
 
-## 2. Stack technique
+Prérequis : Node.js 22 (au moins 22.12), npm, Bun, MySQL 8. Redis est optionnel. Docker Compose fournit MySQL/Redis locaux avec ports liés à 127.0.0.1 ; ses identifiants de développement ne sont pas destinés à AWS.
 
-- **Frontend (`frontendcafe/`)** : React `19.2`, TypeScript `5.8`, TanStack Router/Start, Vite `8.1`, Tailwind CSS `4.2`, Socket.IO Client `4.8`, Vitest `4.1`.
-- **Backend (`backend/`)** : NestJS `12`, TypeORM `1.1`, **MySQL 8** (`mysql2`, Amazon RDS MySQL), JWT en cookie `HttpOnly`, Socket.IO `4.8` + `@socket.io/redis-adapter`, Redis `6` (Cache-Aside + fallback MySQL), PDFKit, Nodemailer, Jest `30`.
-- **Infrastructure (`terraform-l5/`)** : VPC `10.20.0.0/16` à **6 subnets** (2 publics, 2 privés `app`, 2 privés `data`) sur 2 AZ, ALB public `:80`, NAT Instance `t3.micro`, EC2 privée `t3.small` (Nginx `:8080` + React + NestJS `:3000` + SSM Agent), RDS MySQL `db.t3.micro`, buckets S3 externes, Amazon ElastiCache Redis optionnel (`enable_elasticache`).
+1. Créer `backend/.env` à partir de `backend/.env.example` et `frontendcafe/.env` à partir de `frontendcafe/.env.example`. Générer de vrais secrets locaux, ne pas les commiter. SMTP est désactivé dans l'exemple ; l'inscription avec vérification nécessite une configuration SMTP de test ou un scénario isolé approprié.
+2. Préparer une base de test compatible avec le schéma 049. Les scripts `migrate-and-seed.mjs` (001/002) et `migrate-verification.mjs` (028–049 avec prérequis) ne constituent pas à eux seuls une migration complète depuis une base vide. Ne jamais lancer une migration sur la base AWS de soutenance.
+3. Dans deux terminaux distincts depuis la racine :
 
----
-
-## 3. Installation et démarrage local
-
-### Prérequis
-- **Node.js** `v22+` et **npm** (ou **Bun** `1.4+`)
-- **MySQL 8.0** démarré sur `127.0.0.1:3306`
-- **Redis** optionnel sur `127.0.0.1:6379` (via Docker Compose ou serveur local ; fallback MySQL automatique si absent)
-
-### Configuration & Migrations
-1. Configurer `backend/.env` (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE=smartcafe_db`, `JWT_SECRET`, `CORS_ORIGIN=http://localhost:8080`, et optionnellement `REDIS_URL=redis://127.0.0.1:6379`, `EMAIL_VERIFICATION_REQUIRED=true`, `SMTP_ENABLED=true`).
-2. Vérifier la connexion et appliquer les migrations :
-   ```powershell
-   cd backend
-   npm ci
-   node scripts/check-mysql.mjs
-   node scripts/migrate-verification.mjs
-   ```
-
-### Démarrage des serveurs
 ```powershell
-# Terminal 1 — Backend NestJS (port 3000, préfixe /api)
 cd backend
+npm ci
 npm run build
 npm run start:dev
-
-# Terminal 2 — Frontend React (port 8080)
-cd frontendcafe
-npm install
-npm run dev
 ```
 
----
+```powershell
+cd frontendcafe
+bun install --frozen-lockfile
+bun run dev
+```
 
-## 4. Tests
+Frontend : http://localhost:5173 (ou port Vite affiché) ; API : http://localhost:3000/api ; santé : `/api/healthz`. En production, Nginx utilise `/api` sur la même origine que le frontend. La confirmation e-mail et les notifications sont persistées dans la base/outbox ; configurer SMTP avant de tester l'envoi réel.
+
+## Tests locaux
 
 ```powershell
-# Backend : lint, build, tests unitaires et tests E2E (MySQL + Socket.IO)
-cd backend
+# Racine
+node --experimental-strip-types --test scripts/test-security-policy.mjs
+node --experimental-strip-types scripts/test-order-options.mjs
+node scripts/check-static.cjs
+```
+
+```powershell
+# backend (après npm ci)
+npm run build
 npm run lint
-npm run build
-node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand
-# PowerShell si mysqld.exe est installé hors PATH
-$env:MYSQLD='C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe'
-node scripts/test-isolated-mysql.mjs
-# Après compilation du backend, avec les dépendances du frontend installées
-node scripts/test-isolated-mysql.mjs --edge
-
-# Frontend : build et tests unitaires
-cd frontendcafe
-npm run build
-npm test
+npm test -- --runInBand
 ```
-
----
-
-## 5. Principaux endpoints API (`/api`)
-
-- **Auth** : `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/email/request`, `POST /auth/email/verify`.
-- **Admin** : `GET /admin/users`, `POST /admin/users`, `PATCH /admin/users/:id`.
-- **Catalogue & Tables** : `GET /products`, `POST/PATCH/DELETE /products`, `GET /tables`, `POST /tables/:id/departure`, `PATCH /tables/:id/cleanliness`.
-- **Réservations** : `GET /reservations/config`, `GET /reservations/availability`, `POST /reservations`, `POST /reservations/guest/email/request`, `POST /reservations/guest/email/verify`, `POST /reservations/guest/reference`, `POST /reservations/guest/cancel`, `GET /client/reservations/:reference`, `PATCH /reservations/:id/confirm`, `PATCH /reservations/:id/refuse`.
-- **Commandes, Paiements TPE & Reçus** : `POST /orders`, `POST /orders/guest`, `POST /orders/guest/track`, `GET /orders/kitchen`, `PATCH /orders/:id/status`, `POST /orders/:id/payments`, `POST /orders/:id/refund`, `GET /orders/:id/receipt`, `GET /orders/:id/receipts/:paymentId/pdf`, `POST /payments/request`, `GET /payments/pending`, `GET /payments/order/:orderId`, `POST /payments/:id/confirm`, `POST /payments/:id/fail`, `GET /orders/table-performance`.
-- **Notifications & Réclamations & Fidélité** : `GET /notifications`, `GET /barista/notifications`, `GET /client/notifications` (`unread-count`, `read-all`, `:id/read`), `GET/POST/PATCH /complaints`, `GET /loyalty/me`, `POST /loyalty/me/rewards/:id/redeem`.
-
-## 6. Événements Socket.IO (`/api/socket.io`)
-
-Authentification par cookie JWT `smartcafe_token` ; rooms isolées `user:<id>` et `role:<role>` (synchronisation multi-instances via `@socket.io/redis-adapter` si `REDIS_URL` est défini) :
-- `reservation.created`, `reservation.accepted`, `reservation.rejected`, `reservation.cancelled`, `reservation.updated`
-- `order.created`, `order.updated`, `order.ready`
-- `payment.completed`, `payment.failed`, `payment.refunded`, `receipt.created`
-- `table.status.updated`, `product.updated`
-- `complaint.created`, `complaint.replied`
-- `notification.created`
-
----
-
-## 7. Infrastructure AWS & Terraform (`terraform-l5/`)
-
-- **Architecture** : 6 subnets (2 publics ALB/NAT, 2 privés EC2, 2 privés RDS), `LabInstanceProfile`, S3 externes (`s3_photos_bucket`, `s3_deploy_bucket`), SSM Session Manager activé dans `cloud-init-app.sh.tftpl` (`enable_ssh_recovery` pour couper SSH après validation SSM), ElastiCache optionnel (`enable_elasticache = false` par défaut).
-- **2e Load Balancer** : non ajouté car non justifié sur l'architecture monolithique V25 (Nginx sépare déjà `/` et `/api` sur l'EC2).
-- **Diagrammes** : sources PlantUML/Mermaid dans [docs/evolution-20261204/uml/](docs/evolution-20261204/uml/) et diagramme Draw.io dans [smartcafe-aws-architecture.drawio](docs/evolution-20261204/smartcafe-aws-architecture.drawio).
 
 ```powershell
-cd terraform-l5
-powershell -ExecutionPolicy Bypass -File .\scripts\01-preflight.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\02-package-app.ps1
-terraform fmt -recursive
-terraform init
-terraform validate
-terraform plan
+# frontendcafe (après bun install --frozen-lockfile)
+bun run lint
+bun run test
+bun run build
 ```
 
----
+Les tests E2E exigent une base MySQL isolée ; ne jamais pointer les tests sur RDS de production. Voir `audit/RAPPORT_AUDIT.md` pour les résultats réels et blocages.
 
-## 8. Limitations connues
-- **OTP SMS** : aucun fournisseur SMS configuré (validation du format téléphonique uniquement).
-- **SMTP** : nécessite des clés/identifiants externes dans `.env` pour un envoi réel (Konnect a été supprimé du code ; mention historique conservée dans les rapports).
-- **Redis** demande un serveur pour les essais réseau. Le mode local utilise MySQL quand Redis est indisponible. Terraform 1.9.8 a été validé localement avec les versions de providers verrouillées.
+## AWS : déploiement et restauration
 
-## Version 049 — corrections ciblées
+Consulter `audit/GUIDE_DEPLOIEMENT_RESTAURATION.md` avant toute opération. Le ZIP applicatif est régénéré par `terraform-l5/scripts/02-package-app.ps1`. Le compte AWS doit déjà disposer des deux buckets S3 privés, du profil IAM, de la paire de clés, d'un snapshot RDS compatible et du paramètre SSM SecureString. Les secrets ne sont pas dans user_data.
 
-Disponibilité publique Socket.IO sans données privées, encaissement explicite principal/pourboire/espèces, scroll indépendant et arômes configurables pour les cafés. Migration additive 049, aucune suppression métier. Voir `terraform-l5/GUIDE_HEBERGEMENT_049.md` et `terraform-l5/SECURITY_GROUP_TRANSITION.md` pour les prérequis AWS et la transition des règles existantes. La validation réelle MySQL, navigateur, Gmail et AWS reste à faire.
+**Soutenance : ne pas lancer plan, apply, destroy, migration ou ancien installateur.** L'archive d'audit ne remplace pas le dossier Terraform existant ni son état. Après soutenance, comparer les modifications sur une branche/copie, conserver l'état privé, valider le plan et obtenir l'autorisation avant apply.
+
+Le profil HTTP actuel ouvre une exception publique dans `zz-demo.auto.tfvars.json`. C'est un mode pédagogique, pas un service de production sécurisé : ne pas utiliser de données réelles ; prévoir HTTPS/ACM et restriction des CIDR après la démonstration.
+
+## Sécurité et documentation
+
+Ne pas partager `.env`, `.tfvars`, `.tfstate`, `.tfplan`, clés privées ou historique Git sans audit. Voir le rapport pour les risques et limites. Les documents de soutenance restent dans `docs/Soutenance_L5/` ; le rapport LaTeX reste dans `rapport-latex/`. Le guide de cette copie prévaut sur les instructions historiques incompatibles avec le profil HTTP V051.

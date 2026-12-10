@@ -4,15 +4,6 @@ data "aws_db_snapshot" "demo_latest" {
   snapshot_type          = "manual"
   most_recent            = true
 }
-data "http" "demo_ip" {
-  url = "https://checkip.amazonaws.com/"
-  lifecycle {
-    postcondition {
-      condition     = can(cidrnetmask("${trimspace(self.response_body)}/32"))
-      error_message = "Cannot determine demo IPv4."
-    }
-  }
-}
 variable "demo_extra_cidrs" {
   type        = set(string)
   default     = []
@@ -28,8 +19,8 @@ variable "demo_extra_cidrs" {
   }
 }
 locals {
-  demo_cidr = "${trimspace(data.http.demo_ip.response_body)}/32"
-  demo_url  = "http://${aws_lb.public.dns_name}"
+  demo_cidr = var.allowed_demo_cidr
+  demo_url  = var.enable_https ? "https://${coalesce(var.public_domain, aws_lb.public.dns_name)}" : "http://${aws_lb.public.dns_name}"
 }
 resource "aws_vpc_security_group_ingress_rule" "alb_http_extra" {
   for_each          = setsubtract(var.demo_extra_cidrs, toset([local.demo_cidr]))
@@ -41,10 +32,10 @@ resource "aws_vpc_security_group_ingress_rule" "alb_http_extra" {
   to_port           = 80
 }
 resource "terraform_data" "demo_ready" {
-  triggers_replace = [local.demo_url, aws_instance.app[0].id]
-  depends_on       = [aws_lb_listener.http, aws_lb_target_group_attachment.app, aws_vpc_security_group_ingress_rule.alb_http, aws_vpc_security_group_egress_rule.alb_app]
+  triggers_replace = [local.demo_url, try(aws_instance.app[0].id, ""), try(tostring(aws_launch_template.app[0].latest_version), "")]
+  depends_on       = [aws_lb_listener.http, aws_lb_listener.https, aws_autoscaling_group.app, aws_lb_target_group_attachment.app, aws_vpc_security_group_ingress_rule.alb_http, aws_vpc_security_group_egress_rule.alb_app]
   provisioner "local-exec" {
     interpreter = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"]
-    command     = "& '${abspath(path.module)}/scripts/demo-ready.ps1' -TargetGroup '${aws_lb_target_group.app.arn}' -Region '${var.region}' -Url '${local.demo_url}'"
+    command     = "& '${abspath(path.module)}/scripts/demo-ready.ps1' -TargetGroup '${aws_lb_target_group.app.arn}' -Region '${var.region}' -Url '${local.demo_url}' -MinimumHealthy ${var.enable_asg ? 2 : 1}"
   }
 }

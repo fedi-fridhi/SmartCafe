@@ -1,27 +1,41 @@
-region = "us-east-1"
-allowed_demo_cidr = "REPLACE_WITH_PUBLIC_IP/32"
-ssh_key_name = "REPLACE_WITH_EXISTING_AWS_KEYPAIR_NAME"
+# Profil L5/L6 HTTP de démonstration, région imposée par variables.tf.
+# Copier vers terraform.tfvars et remplacer les valeurs REPLACE_* localement.
+# Ne jamais commiter terraform.tfvars, l'état, les plans ou les secrets.
+region                = "us-east-1"
+project_prefix        = "smartcafe-l5"
+allowed_demo_cidr     = "REPLACE_WITH_ADMIN_IPV4/32"
+ssh_key_name          = "REPLACE_WITH_EXISTING_KEYPAIR"
 instance_profile_name = "LabInstanceProfile"
-# RDS password: TF_VAR_db_password (still appears in Terraform state, protect that state).
-# JWT/SMTP/Redis/runtime DB credentials: external SSM SecureString.
 
-# Existing PRIVATE buckets in the CURRENT AWS account.
-# s3_photos_bucket = "your-photos-bucket"
-# s3_deploy_bucket = "your-deploy-bucket"
+# Ressources externes préexistantes, dans le compte AWS autorisé.
+s3_photos_bucket       = "REPLACE_WITH_PRIVATE_PHOTOS_BUCKET"
+s3_deploy_bucket       = "REPLACE_WITH_PRIVATE_DEPLOY_BUCKET"
+runtime_parameter_name = "/smartcafe/production/runtime"
+db_username            = "smartcafe_user"
 
-# Required for V30 secure deployment; obtain actual DNS/ACM and SSM permissions first.
-# public_app_url = "https://cafe.example.org"
-# acm_certificate_arn = "arn:aws:acm:us-east-1:ACCOUNT:certificate/ID"
-# runtime_parameter_name = "/smartcafe/production/runtime"
-# enable_asg = true
-# enable_legacy_app = true # staged migration, disable after two healthy ASG instances
-# enable_secure_elasticache = true
-# rds_multi_az = false # cost decision
-# enable_nat_gateway_per_az = false # paid alternative to the NAT EC2
-# enable_cloudwatch_monitoring = false
+# Le snapshot RDS doit déjà exister et contenir le schéma compatible 049.
+# Le mot de passe restauré doit correspondre au SecureString SSM.
+app_instance_type     = "t3.small"
+nat_instance_type     = "t3.micro"
+db_instance_class     = "db.t3.micro"
+backup_retention_days = 1
+smtp_egress_port      = 587
 
-# 049 — preserve an administrative recovery path until Session Manager works.
-# enable_ssh_recovery = false # only after actual SSM verification
-# ssh_recovery_cidr = "YOUR_ADMIN_PUBLIC_IPV4/32" # required if ALB is public and SSH remains enabled
-smtp_egress_port = 587 # SSM SMTP_PORT="587", SMTP_SECURE="false"; for 465 set true
-# enable_bootstrap_http = false # only after verifying Linux repositories use HTTPS
+# Profil démo réellement supporté par app.tf. Pas d'ASG dans ce profil.
+enable_legacy_app            = true
+enable_asg                   = false
+enable_elasticache           = false
+enable_secure_elasticache    = false
+enable_nat_gateway_per_az    = false
+enable_ssm_vpc_endpoints     = false
+enable_bootstrap_http        = true
+enable_ssh_recovery          = false
+enable_cloudwatch_monitoring = true
+l6_detailed_monitoring       = true
+l6_log_retention_days        = 7
+rds_multi_az                 = false
+rds_deletion_protection      = true
+
+# Explicit profile files are in profiles/. Never commit filled copies.
+# Add participant CIDRs only when required. Avoid public HTTP for real data.
+# demo_extra_cidrs = ["REPLACE_WITH_PARTICIPANT_IPV4/32"]

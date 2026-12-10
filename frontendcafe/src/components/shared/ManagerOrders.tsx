@@ -32,7 +32,7 @@ export function ManagerOrders({ payments = false }: { payments?: boolean }) {
   const rows = orders.filter((o) => !payments || o.paymentStatus !== "non_paye");
   return (
     <section className="space-y-3">
-      {!payments&&<ManagerApprovals/>}
+      {!payments && <ManagerApprovals />}
       <h2 className="text-xl font-semibold">{payments ? "Paiements enregistrés" : "Commandes"}</h2>
       {loading && <p>Chargement…</p>}
       {error && <p role="alert">{error}</p>}

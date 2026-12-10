@@ -38,7 +38,7 @@ variable "smtp_egress_port" {
   description = "Must match SMTP_PORT in the SSM runtime parameter: STARTTLS 587 or TLS 465."
   validation {
     condition     = contains([465, 587], var.smtp_egress_port)
-    error_message = "Le port SMTP Gmail doit Ãªtre 465 ou 587."
+    error_message = "Le port SMTP Gmail doit être 465 ou 587."
   }
 }
 variable "enable_bootstrap_http" {
@@ -148,7 +148,7 @@ variable "rds_deletion_protection" {
 variable "enable_nat_gateway_per_az" {
   type        = bool
   default     = false
-  description = "Optional higher-cost resilient egress, one NAT Gateway per app AZ. The original NAT EC2 is retained for explicit rollback."
+  description = "Deprecated compatibility flag. Use nat_mode instead; NAT EC2 is not retained in gateway mode."
 }
 variable "enable_cloudwatch_monitoring" {
   type        = bool

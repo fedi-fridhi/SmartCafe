@@ -16,6 +16,7 @@ function Initialize-L6 {
         $script:L6Out=($out -join "`n") | ConvertFrom-Json
     } finally { Pop-Location }
     $script:L6Region=$script:L6Out.l6_region.value
+    if($script:L6Out.app_asg_name.value){throw 'Legacy L6 scripts are singleton-only. Use scripts/python/cloudwatch_test.py for HA; no disruptive test started.'}
     $script:L6Instance=$script:L6Out.app_instance_id.value
     if(!$script:L6Region -or $script:L6Instance -notmatch '^i-[a-f0-9]+$'){throw 'Missing L6 region or instance ID.'}
     $null=Invoke-L6Aws @('sts','get-caller-identity','--output','json')

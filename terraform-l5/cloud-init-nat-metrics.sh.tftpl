@@ -1,0 +1,41 @@
+# Optional metrics. A telemetry failure must not interrupt NAT forwarding.
+set +x
+if ! command -v aws >/dev/null; then
+  dnf install -y awscli2 || true
+fi
+if command -v aws >/dev/null; then
+  cat > /usr/local/sbin/smartcafe-nat-metrics.sh <<'METRICS'
+#!/bin/bash
+set -eu
+export AWS_PAGER=''
+TOKEN=$(curl -fsS --max-time 3 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token)
+ID=$(curl -fsS --max-time 3 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+COUNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count)
+MAX=$(cat /proc/sys/net/netfilter/nf_conntrack_max)
+PERCENT=$(awk -v c="$COUNT" -v m="$MAX" 'BEGIN { if(m<=0)exit 1; printf "%.2f", 100*c/m }')
+OK=0
+if curl -4fsS --connect-timeout 3 --max-time 8 https://checkip.amazonaws.com/ >/dev/null; then OK=1; fi
+aws cloudwatch put-metric-data --region '${region}' --namespace 'SmartCafe/${prefix}/NAT' --metric-data "MetricName=ConntrackPercent,Dimensions=[{Name=InstanceId,Value=$ID}],Value=$PERCENT,Unit=Percent" "MetricName=NatHostEgressOk,Dimensions=[{Name=InstanceId,Value=$ID}],Value=$OK,Unit=Count" --cli-connect-timeout 5 --cli-read-timeout 10
+METRICS
+  chmod 700 /usr/local/sbin/smartcafe-nat-metrics.sh
+  cat > /etc/systemd/system/smartcafe-nat-metrics.service <<'UNIT'
+[Unit]
+Description=SmartCafe NAT telemetry
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/smartcafe-nat-metrics.sh
+TimeoutStartSec=40
+UNIT
+  cat > /etc/systemd/system/smartcafe-nat-metrics.timer <<'UNIT'
+[Unit]
+Description=SmartCafe NAT telemetry timer
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable --now smartcafe-nat-metrics.timer || echo 'Optional NAT metrics timer failed' >&2
+fi
