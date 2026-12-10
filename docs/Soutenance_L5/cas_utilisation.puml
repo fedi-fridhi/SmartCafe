@@ -1,0 +1,45 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam backgroundColor #FFFBF7
+actor Visiteur
+actor "Client inscrit" as Client
+actor Barista
+actor Serveur
+actor "Gérant" as Gerant
+actor "Équipe DevOps" as DevOps
+rectangle "SmartCafé" {
+  usecase "Consulter menu" as U1
+  usecase "Réserver table" as U2
+  usecase "Retrouver par nom + code" as U3
+  usecase "Passer commande" as U4
+  usecase "Suivre préparation" as U5
+  usecase "Consulter points / récompenses" as U6
+  usecase "Préparer / marquer prête" as U7
+  usecase "Servir commande" as U8
+  usecase "Enregistrer paiement" as U9
+  usecase "Gérer produits / photos S3" as U10
+  usecase "Gérer tables, réservations" as U11
+  usecase "Attribuer points" as U12
+  usecase "Déployer Terraform" as U13
+  usecase "Sauvegarder / restaurer RDS" as U14
+}
+Visiteur --> U1
+Visiteur --> U2
+Visiteur --> U3
+Visiteur --> U4
+Visiteur --> U5
+Client --> U1
+Client --> U2
+Client --> U4
+Client --> U5
+Client --> U6
+Barista --> U7
+Serveur --> U8
+Serveur --> U9
+Gerant --> U10
+Gerant --> U11
+Gerant --> U12
+DevOps --> U13
+DevOps --> U14
+@enduml

@@ -1,0 +1,1 @@
+Sources modifiables. Les diagrammes sont des vues de conception simplifiées, non des preuves de déploiement. Les éléments cible sont signalés. Les anciens UML restent dans la documentation historique.

@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
@@ -6,6 +7,8 @@ export class RegisterDto {
   @MaxLength(100)
   name: string;
 
+  @Transform(({ value }) => typeof value === 'string' ? value.trim().toLowerCase() : value)
+  @MaxLength(255)
   @IsEmail({}, { message: 'Adresse e-mail invalide' })
   email: string;
 

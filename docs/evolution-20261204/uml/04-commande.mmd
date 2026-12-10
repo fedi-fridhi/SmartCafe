@@ -1,0 +1,12 @@
+sequenceDiagram
+  actor Client
+  actor Barista
+  participant API as NestJS
+  participant IO as Socket.IO
+  participant DB as MySQL
+  Client->>API: POST /orders
+  API->>DB: stock + table occupee (transaction)
+  API->>IO: order.created (rooms barista/serveur/gérant)
+  Barista->>API: PATCH status acceptee puis en_preparation puis prete
+  API->>IO: order.updated / order.ready
+  API->>DB: notification client

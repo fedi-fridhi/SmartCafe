@@ -1,0 +1,10 @@
+output "vpc_id" { value = aws_vpc.smartcafe.id }
+output "availability_zones" { value = local.azs }
+output "public_subnet_ids" { value = aws_subnet.public[*].id }
+output "private_subnet_ids" { value = aws_subnet.private[*].id }
+output "public_route_table_id" { value = aws_route_table.public.id }
+output "private_route_table_id" { value = aws_route_table.private.id }
+output "security_group_demo_id" { value = aws_security_group.demo.id }
+output "ec2_instance_id" { value = aws_instance.demo.id }
+output "ec2_public_ip" { value = aws_instance.demo.public_ip }
+output "demo_url" { value = "http://${aws_instance.demo.public_ip}/" }

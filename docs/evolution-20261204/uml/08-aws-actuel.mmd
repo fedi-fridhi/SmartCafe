@@ -1,0 +1,25 @@
+flowchart TB
+  Browser[Navigateur autorisé] --> IGW[Internet Gateway]
+  subgraph VPC[VPC 10.20.0.0/16 us-east-1]
+    subgraph Public[Subnets publics]
+      ALB[ALB HTTP :80]
+      NAT[NAT Instance t3.micro + SSM Agent]
+    end
+    subgraph App[Subnets app privés]
+      EC2[EC2 t3.small Nginx + React + NestJS + SSM Agent]
+      Redis[(ElastiCache Redis :6379 optionnel)]
+    end
+    subgraph Data[Subnets data privés sans route Internet]
+      RDS[(RDS MySQL Single-AZ)]
+    end
+    ALB -->|8080| EC2
+    EC2 -->|3306| RDS
+    EC2 -. 6379 si enable_elasticache .-> Redis
+    EC2 -->|sortie HTTPS| NAT
+    NAT --> IGW
+  end
+  IGW --> ALB
+  EC2 -. archive et photos .-> S3[(S3 privé externe)]
+  Note1[Un ALB interne n'est pas nécessaire : Nginx sépare déjà /api et le frontend sur la même instance]
+  Note2[NAT Gateway option B : plus cher, pas de 2e ALB]
+  Note3[Session Manager : IAM LabInstanceProfile + agent. SSH public à désactiver après test]

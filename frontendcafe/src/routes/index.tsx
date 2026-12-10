@@ -19,15 +19,16 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { products, productsLoading, productsError } = useStore();
+  const featured = products.filter((product) => product.bestseller && product.available);
+  const showcased = (featured.length ? featured : products.filter((product) => product.available)).slice(0, 4);
   return (
     <>
       <section className="relative isolate overflow-hidden">
         <img src={hero} alt="Latte art dans une tasse en céramique" width={1600} height={1008} className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-hero-overlay" />
         <div className="mx-auto flex min-h-[78vh] max-w-6xl flex-col justify-end px-4 pb-16 text-espresso-foreground">
-          <p className="text-sm uppercase tracking-[0.3em] text-caramel">Smart Coffee Experience</p>
-          <h1 className="mt-3 max-w-2xl text-5xl font-semibold leading-tight md:text-7xl">L'art du café, votre table vous attend.</h1>
-          <p className="mt-4 max-w-lg text-espresso-foreground/85">Torréfaction artisanale, pâtisseries du matin et réservation en quelques secondes.</p>
+          <h1 className="mt-3 max-w-2xl text-5xl font-semibold leading-tight md:text-7xl">Votre café, sur place ou sur réservation.</h1>
+          <p className="mt-4 max-w-lg text-espresso-foreground/85">Consultez le menu, commandez et réservez une table.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button size="lg" variant="secondary" asChild><Link to="/reservation">Réserver une table</Link></Button>
             <Button size="lg" variant="outline" className="border-espresso-foreground/60 bg-transparent text-espresso-foreground hover:bg-espresso-foreground/10 hover:text-espresso-foreground" asChild><Link to="/menu">Voir le menu</Link></Button>
@@ -49,15 +50,16 @@ function Index() {
         ))}
       </section>
 
-      <section className="mx-auto max-w-6xl px-4">
+      <section className="mx-auto max-w-6xl px-4 pb-8">
         <div className="mb-6 flex items-end justify-between">
           <h2 className="text-4xl font-semibold">Nos incontournables</h2>
           <Link to="/menu" className="text-sm font-semibold text-accent">Tout le menu →</Link>
         </div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {productsLoading && <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-4">Chargement des produits depuis l'API…</p>}
+          {productsLoading && <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-4">Chargement du menu…</p>}
           {productsError && <p className="text-sm text-destructive sm:col-span-2 lg:col-span-4">Catalogue indisponible ({productsError}).</p>}
-          {!productsLoading && !productsError && products.filter((p) => p.bestseller).map((p) => <ProductCard key={p.id} product={p} />)}
+          {!productsLoading && !productsError && showcased.map((p) => <ProductCard key={p.id} product={p} />)}
+          {!productsLoading && !productsError && showcased.length === 0 && <div className="col-span-full rounded-[1.7rem] border border-dashed border-[#d8c2ab] bg-card p-10 text-center shadow-soft"><Coffee className="mx-auto mb-3 h-10 w-10 text-accent"/><h3 className="font-serif text-2xl font-semibold">Le menu arrive bientôt</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Les spécialités seront affichées ici dès que le gérant aura publié des produits disponibles.</p><Button asChild className="mt-5"><Link to="/menu">Explorer le menu</Link></Button></div>}
         </div>
       </section>
 

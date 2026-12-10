@@ -1,5 +1,11 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
+import { IsEmail, IsInt, IsUUID, Max, Min } from 'class-validator';
+class AwardPointsDto {
+  @IsEmail() email: string;
+  @IsInt() @Min(1) @Max(10000) points: number;
+  @IsUUID() requestKey: string;
+}
 import { JwtCookieGuard } from '../auth/jwt-cookie.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -21,6 +27,14 @@ export class LoyaltyController {
   @Roles('client')
   redeem(@Param('id', ParseIntPipe) id: number, @Req() req: Request) { return this.service.redeem(this.userId(req), id); }
 
+  @Post('clients/points')
+  @Roles('gerant')
+  awardPoints(@Body() dto: AwardPointsDto) { return this.service.awardManualPoints(dto.email, dto.points, dto.requestKey); }
+
+  @Get('clients/points')
+  @Roles('gerant')
+  lookupClient(@Query('email') email: string) { return this.service.lookupClientPoints(email || ''); }
+
   @Get('rewards')
   @Roles('gerant')
   rewards() { return this.service.listRewards(); }
@@ -32,6 +46,10 @@ export class LoyaltyController {
   @Patch('rewards/:id')
   @Roles('gerant')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateRewardDto) { return this.service.updateReward(id, dto); }
+
+  @Delete('rewards/:id')
+  @Roles('gerant')
+  remove(@Param('id', ParseIntPipe) id: number) { return this.service.removeReward(id); }
 
   @Patch('rewards/:id/deactivate')
   @Roles('gerant')

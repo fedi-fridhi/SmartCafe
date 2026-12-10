@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  Outlet,
   Link,
   createRootRouteWithContext,
   useRouter,
@@ -8,12 +7,15 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportRuntimeError } from "../lib/error-reporting";
-import { StoreProvider } from "@/lib/store";
-import { DemoBanner, SiteFooter, SiteHeader } from "@/components/layout/SiteHeader";
+import { NotificationNavigationProvider } from "@/lib/notification-navigation";
+import { GuestNotificationsProvider } from "@/lib/guest-notifications";
+import { StoreProvider, useStore } from "@/lib/store";
+import { SessionLayout } from "@/components/layout/SessionLayout";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -61,7 +63,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" },
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/smartcafe-icon.svg", type: "image/svg+xml" },
     ],
   }),
   shellComponent: RootShell,
@@ -87,12 +89,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <StoreProvider>
-        <DemoBanner />
-        <SiteHeader />
-        <main className="min-h-[70vh]"><Outlet /></main>
-        <SiteFooter />
-        <Toaster />
+        <SessionProviders />
+        <Toaster richColors closeButton position="top-center" toastOptions={{ duration: 6500 }} />
       </StoreProvider>
     </QueryClientProvider>
   );
 }
+
+function SessionProviders(){const {user,role}=useStore();const {queryClient}=Route.useRouteContext();const pathname=useLocation({select:l=>l.pathname});useEffect(()=>{queryClient.clear();},[user?.id,role,queryClient]);return <NotificationNavigationProvider key={user?`${user.id}:${role}`:"guest"}><GuestNotificationsProvider pathname={pathname}><SessionLayout /></GuestNotificationsProvider></NotificationNavigationProvider>;}

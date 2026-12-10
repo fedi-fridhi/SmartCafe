@@ -5,13 +5,13 @@ import type { ProductEntity } from './product.entity.js';
 
 /** Fake rows matching what the database would return. */
 const fakeRows: ProductEntity[] = [
-  { id: 'p1', name: 'Espresso signature', description: "Arabica d'Éthiopie, notes de cacao", price: 2.5,  category: 'cafes',       image: 'espresso.jpg',   bestseller: true,  available: true },
-  { id: 'p2', name: 'Flat white',         description: 'Double ristretto, lait velouté',      price: 4.2,  category: 'cafes',       image: 'hero.jpg',       bestseller: true,  available: true },
-  { id: 'p3', name: 'Cappuccino',         description: 'Mousse de lait onctueuse',             price: 3.8,  category: 'cafes',       image: 'hero.jpg',       bestseller: false, available: true },
-  { id: 'p4', name: 'Latte caramel glacé',description: 'Espresso, lait froid, caramel maison', price: 5.2,  category: 'boissons',    image: 'boisson.jpg',    bestseller: true,  available: true },
-  { id: 'p5', name: 'Chocolat chaud',     description: 'Cacao 70 %, crème légère',             price: 4.5,  category: 'boissons',    image: 'boisson.jpg',    bestseller: false, available: true },
-  { id: 'p6', name: 'Croissant pur beurre', description: 'Feuilletage du matin',               price: 1.9,  category: 'patisseries', image: 'patisserie.jpg', bestseller: true,  available: true },
-  { id: 'p7', name: 'Pain au chocolat',   description: 'Deux barres de chocolat noir',         price: 2.1,  category: 'patisseries', image: 'patisserie.jpg', bestseller: false, available: true },
+  { id: 'p1', name: 'Espresso signature', description: "Arabica d'Éthiopie, notes de cacao", price: 2.5,  costPrice: 0.8, category: 'cafes',       image: 'espresso.jpg',   bestseller: true,  available: true, stockQuantity: null, archived: false },
+  { id: 'p2', name: 'Flat white',         description: 'Double ristretto, lait velouté',      price: 4.2,  costPrice: 1.2, category: 'cafes',       image: 'hero.jpg',       bestseller: true,  available: true, stockQuantity: null, archived: false },
+  { id: 'p3', name: 'Cappuccino',         description: 'Mousse de lait onctueuse',             price: 3.8,  costPrice: 1.0, category: 'cafes',       image: 'hero.jpg',       bestseller: false, available: true, stockQuantity: null, archived: false },
+  { id: 'p4', name: 'Latte caramel glacé',description: 'Espresso, lait froid, caramel maison', price: 5.2,  costPrice: 1.5, category: 'boissons',    image: 'boisson.jpg',    bestseller: true,  available: true, stockQuantity: null, archived: false },
+  { id: 'p5', name: 'Chocolat chaud',     description: 'Cacao 70 %, crème légère',             price: 4.5,  costPrice: 1.1, category: 'boissons',    image: 'boisson.jpg',    bestseller: false, available: true, stockQuantity: null, archived: false },
+  { id: 'p6', name: 'Croissant pur beurre', description: 'Feuilletage du matin',               price: 1.9,  costPrice: 0.6, category: 'patisseries', image: 'patisserie.jpg', bestseller: true,  available: true, stockQuantity: null, archived: false },
+  { id: 'p7', name: 'Pain au chocolat',   description: 'Deux barres de chocolat noir',         price: 2.1,  costPrice: 0.7, category: 'patisseries', image: 'patisserie.jpg', bestseller: false, available: true, stockQuantity: null, archived: false },
 ];
 
 /**

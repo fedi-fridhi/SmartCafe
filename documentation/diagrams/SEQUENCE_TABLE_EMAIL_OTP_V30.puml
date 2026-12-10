@@ -1,0 +1,34 @@
+@startuml
+actor Guest
+actor Client
+participant "Frontend SmartCafé" as UI
+participant "API NestJS" as API
+database MySQL
+participant "Serveur ou Gérant" as Staff
+participant Gmail
+Guest -> UI : Nom, e-mail et table
+Client -> UI : Compte connecté et table
+UI -> API : Demande de présence (secret aléatoire)
+API -> MySQL : Vérifier compte/table/quotas ; demande + notifications
+API -> Staff : Socket.IO (signal sans données privées)
+Staff -> API : Accepter ou refuser
+API -> MySQL : Verrou table + demande, décision unique
+alt refus
+ UI -> API : Lire état avec secret
+ API --> UI : Refus, aucun OTP
+else accord
+ API -> MySQL : Autoriser occupation/e-mail
+ UI -> API : Lire état avec secret
+ alt Guest
+  UI -> API : Demander OTP
+  API -> Gmail : Code de vérification
+  Guest -> UI : Saisir OTP
+  UI -> API : Vérifier OTP
+ else Client connecté
+  UI -> API : Activer table
+ end
+ API -> MySQL : Contrôler occupation et droit, créer jeton
+ API --> UI : Cookie HttpOnly
+ UI -> API : Commander dans les limites
+end
+@enduml

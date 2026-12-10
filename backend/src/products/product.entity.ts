@@ -20,6 +20,9 @@ export class ProductEntity {
   @Column({ type: 'decimal', precision: 6, scale: 2 })
   price: number;
 
+  @Column({ name: 'cost_price', type: 'decimal', precision: 6, scale: 2, nullable: true })
+  costPrice: number | null;
+
   @Column({ type: 'enum', enum: ['cafes', 'boissons', 'patisseries'] })
   category: 'cafes' | 'boissons' | 'patisseries';
 
@@ -31,4 +34,11 @@ export class ProductEntity {
 
   @Column({ type: 'boolean', default: true })
   available: boolean;
+
+  // NULL = stock non suivi, 0 = rupture; les quantités sont validées dans une transaction SQL.
+  @Column({ name: 'stock_quantity', type: 'int', unsigned: true, nullable: true, default: null })
+  stockQuantity: number | null;
+
+  @Column({ name: 'archived', type: 'boolean', default: false })
+  archived: boolean;
 }

@@ -1,0 +1,3 @@
+169 fichiers TypeScript/TSX, 0 erreurs de syntaxe/transpilation isolée. Pas un typecheck.
+Syntaxe migration JS: OK
+Syntaxe Bash template brut: OK (pas rendu Terraform)

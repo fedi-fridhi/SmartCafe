@@ -21,6 +21,11 @@ export class ClientController {
     return this.reservations.findForClient(this.userId(req));
   }
 
+  @Get('reservations/:reference')
+  getReservationByReference(@Param('reference') reference: string, @Req() req: Request) {
+    return this.reservations.findClientByReference(this.userId(req), reference);
+  }
+
   @Patch('reservations/:id/cancel')
   cancelReservation(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
     return this.reservations.cancelForClient(id, this.userId(req));
@@ -28,7 +33,7 @@ export class ClientController {
 
   @Post('reservations/claim')
   claimReservation(@Body() dto: ClaimReservationDto, @Req() req: Request) {
-    return this.reservations.claimForClient(this.userId(req), dto.reference, dto.email, dto.phone);
+    return this.reservations.claimForClient(this.userId(req), dto.visitorName, dto.code);
   }
 
   @Get('orders')

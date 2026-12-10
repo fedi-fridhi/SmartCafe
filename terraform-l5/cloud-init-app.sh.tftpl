@@ -1,0 +1,161 @@
+#!/bin/bash
+set -euo pipefail
+
+export HOME=/root
+export BUN_INSTALL=/root/.bun
+export PATH="/root/.bun/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+exec > >(tee -a /var/log/smartcafe-bootstrap.log) 2>&1
+trap 'echo "[SmartCafe L5] FAILED at line $LINENO" >&2' ERR
+
+retry() {
+  local attempt
+  for attempt in $(seq 1 12); do
+    if "$@"; then return 0; fi
+    echo "Retry $attempt: $1" >&2
+    if [ "$attempt" -lt 12 ]; then sleep 15; fi
+  done
+  return 1
+}
+
+echo '[SmartCafe L5] Bootstrap started'
+# Release checksum forces an explicit EC2 replacement when the archive changes.
+echo 'Application release: ${release_md5}'
+# Wait for outbound connectivity through NAT.
+retry curl -fsSL --connect-timeout 10 --max-time 30 -o /dev/null https://rpm.nodesource.com/setup_22.x
+systemctl enable --now amazon-ssm-agent
+retry dnf install -y unzip nginx mariadb105
+if ! command -v aws >/dev/null; then
+  retry curl -fsSL --connect-timeout 10 --max-time 180 -o /tmp/awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+  unzip -oq /tmp/awscliv2.zip -d /tmp/awscli-install
+  /tmp/awscli-install/aws/install --update
+fi
+
+# Install Node.js and Bun.
+retry curl -fsSL --connect-timeout 10 --max-time 60 -o /tmp/nodesource.sh https://rpm.nodesource.com/setup_22.x
+retry bash /tmp/nodesource.sh
+retry dnf install -y nodejs
+node --version
+npm --version
+
+echo '[SmartCafe L5] Installing Bun'
+retry curl -fsSL --connect-timeout 10 --max-time 60 -o /tmp/bun-install.sh https://bun.sh/install
+retry bash /tmp/bun-install.sh
+test -x /root/.bun/bin/bun
+/root/.bun/bin/bun --version
+echo '[SmartCafe L5] Bun installed successfully'
+
+# Additional memory for npm/Vite on t3.small.
+if ! swapon --show=NAME --noheadings | grep -qx /swapfile; then
+  if [ ! -f /swapfile ]; then
+    fallocate -l 2G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile
+  fi
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+mkdir -p /opt/smartcafe
+retry aws s3 cp 's3://${deploy_bucket}/${release_key}' /tmp/smartcafe-app.zip --region '${aws_region}'
+printf '%s  %s\n' '${release_md5}' /tmp/smartcafe-app.zip | md5sum -c -
+umask 077
+unzip -oq /tmp/smartcafe-app.zip -d /opt/smartcafe
+
+# All instances use the same external runtime configuration. No secret in user_data.
+# Never restore a database or execute a migration in an app instance bootstrap.
+# The backend schema preflight and ALB health checks will fail until an operator migrates it.
+rm -f /opt/smartcafe/restore.sql /tmp/smartcafe-app.zip
+cd /opt/smartcafe/backend
+retry npm ci --no-audit --no-fund
+npm run build
+RUNTIME_FILE=$(mktemp /run/smartcafe-runtime.XXXXXX)
+trap 'rm -f "$RUNTIME_FILE"; echo "[SmartCafe] Bootstrap failed" >&2' ERR
+retry aws ssm get-parameter --region '${aws_region}' --name '${runtime_parameter_name}' --with-decryption --query 'Parameter.Value' --output text > "$RUNTIME_FILE"
+node scripts/write-runtime-env.mjs "$RUNTIME_FILE" '${db_host}' '${db_user}' '${public_app_url}' '${photos_bucket}' '${aws_region}' '${require_redis}' '${smtp_egress_port}'
+rm -f "$RUNTIME_FILE"
+trap 'echo "[SmartCafe] Bootstrap failed" >&2' ERR
+
+cd /opt/smartcafe/frontendcafe
+printf '%s\n' 'VITE_API_URL=/api' > .env.production
+retry /root/.bun/bin/bun install --frozen-lockfile
+NITRO_PRESET=node_server /root/.bun/bin/bun run build
+test -s .output/server/index.mjs
+# Never fall back to vite dev for an unsuccessful build.
+id smartcafe >/dev/null 2>&1 || useradd --system --home-dir /opt/smartcafe --shell /sbin/nologin smartcafe
+chown -R smartcafe:smartcafe /opt/smartcafe
+chmod 600 /opt/smartcafe/backend/.env
+
+cat > /etc/systemd/system/smartcafe-api.service <<'SERVICE'
+[Unit]
+Description=SmartCafe NestJS API
+Wants=network-online.target
+After=network-online.target
+[Service]
+WorkingDirectory=/opt/smartcafe/backend
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node dist/main.js
+Restart=always
+RestartSec=5
+User=smartcafe
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+cat > /etc/systemd/system/smartcafe-frontend.service <<'SERVICE'
+[Unit]
+Description=SmartCafe TanStack Start production
+Wants=network-online.target
+After=network-online.target
+[Service]
+WorkingDirectory=/opt/smartcafe/frontendcafe
+Environment=NODE_ENV=production
+Environment=NITRO_HOST=127.0.0.1
+Environment=NITRO_PORT=5173
+ExecStart=/usr/bin/node .output/server/index.mjs
+Restart=always
+RestartSec=5
+User=smartcafe
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+cat > /etc/nginx/conf.d/smartcafe.conf <<'NGINX'
+server {
+  listen 8080 default_server;
+  server_name _;
+  client_max_body_size 6m;
+  location /api/socket.io/ { proxy_pass http://127.0.0.1:3000; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto; proxy_read_timeout 110s; }
+  location /api/live/events { proxy_pass http://127.0.0.1:3000; proxy_http_version 1.1; proxy_buffering off; proxy_cache off; proxy_read_timeout 110s; proxy_set_header Connection ""; }
+  location = /api { proxy_pass http://127.0.0.1:3000; }
+  location = /api/healthz { proxy_pass http://127.0.0.1:3000; }
+  location /api/ { proxy_pass http://127.0.0.1:3000; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto; }
+  location /images/ { proxy_pass http://127.0.0.1:3000; }
+  location / { proxy_pass http://127.0.0.1:5173; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto; proxy_set_header X-Forwarded-Host $host; }
+}
+NGINX
+rm -f /etc/nginx/conf.d/default.conf
+# Restore normal permissions for system configuration files.
+chmod 644 /etc/systemd/system/smartcafe-api.service /etc/systemd/system/smartcafe-frontend.service /etc/nginx/conf.d/smartcafe.conf
+# L6: optional monitoring bootstrap, compressed to stay within EC2 user-data limits.
+L6_PAYLOAD='${l6_bootstrap}'
+if [ -n "$L6_PAYLOAD" ]; then
+  printf '%s' "$L6_PAYLOAD" | base64 -d | gzip -d > /tmp/smartcafe-l6-install.sh
+  if ! bash /tmp/smartcafe-l6-install.sh; then
+    echo '[SmartCafe L6] Logging setup failed; app startup continues. L6 delivery check will fail if logs are missing.' >&2
+  fi
+  rm -f /tmp/smartcafe-l6-install.sh
+fi
+systemctl daemon-reload
+nginx -t
+systemctl enable --now smartcafe-api smartcafe-frontend nginx
+retry curl -fsS --max-time 20 http://127.0.0.1:3000/api/healthz
+retry curl -fsS --max-time 30 -o /dev/null http://127.0.0.1:8080/
+echo '[SmartCafe L5] Bootstrap finished'
+systemctl --no-pager --full status smartcafe-api smartcafe-frontend nginx || true

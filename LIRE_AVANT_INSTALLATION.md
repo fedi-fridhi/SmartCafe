@@ -1,0 +1,1 @@
+Correctif infrastructure cumulatif uniquement; contient les fichiers Terraform et le script runtime associé. Pour héberger les nouvelles fonctions, installer le ZIP complet 049. Lire les deux guides Terraform; ne pas appliquer le plan sans autorisation.

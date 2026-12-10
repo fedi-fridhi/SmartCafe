@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { accountHome } from "@/lib/role-routing";
 import { useStore } from "@/lib/store";
 import { roleLabels, type Role } from "@/data/mock";
 
@@ -7,6 +8,7 @@ export function RoleGuard({ role, children }: { role: Role; children: ReactNode 
   const { role: current, authLoading } = useStore();
   if (authLoading) return <div className="mx-auto max-w-md px-4 py-24 text-center">Vérification de la session…</div>;
   if (current === role) return <>{children}</>;
+  if (current) return <Navigate to={accountHome(current)} replace />;
   return (
     <div className="mx-auto max-w-md px-4 py-24 text-center">
       <h1 className="text-4xl font-semibold">Espace {roleLabels[role]}</h1>

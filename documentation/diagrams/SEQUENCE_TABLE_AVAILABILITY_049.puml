@@ -1,0 +1,14 @@
+@startuml
+actor Serveur
+participant API
+database MySQL
+participant SocketIO
+participant "Guest / Client" as Browser
+Serveur -> API : départ / nettoyage terminé
+API -> MySQL : mise à jour et commit
+API -> SocketIO : table.availability.changed (sans données privées)
+SocketIO -> Browser : événement public
+Browser -> API : GET tables
+API --> Browser : disponibilité actuelle
+Browser -> Browser : préserver formulaire, invalider table devenue indisponible
+@enduml

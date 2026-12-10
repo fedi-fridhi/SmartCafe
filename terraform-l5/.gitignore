@@ -1,0 +1,10 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+app_artifacts/*.zip
+crash.log
+
+private/
+!*.tfvars.example

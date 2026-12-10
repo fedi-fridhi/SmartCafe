@@ -1,0 +1,13 @@
+@startuml
+entity Product { id\ncategory }
+entity CoffeeFlavor { id\nname\nprice\nactive }
+entity CoffeeFlavorProduct { flavor_id\nproduct_id\nactive }
+entity OrderItem { productId\nquantity\nunitPrice\nflavor_name\nflavor_price }
+entity Order { id\ntotal }
+entity PaymentRecord { amount\ntip\ncashReceived\ncashChange\nrecordedBy }
+Product ||--o{ CoffeeFlavorProduct : logique
+CoffeeFlavor ||--o{ CoffeeFlavorProduct
+Order ||--o{ OrderItem
+Product ||--o{ OrderItem
+Order ||--o{ PaymentRecord
+@enduml

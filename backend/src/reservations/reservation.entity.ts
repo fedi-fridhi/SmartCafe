@@ -16,8 +16,9 @@ export class ReservationEntity {
   @Column({ length: 255 })
   email: string;
 
-  @Column({ length: 30 })
-  phone: string;
+  // Ancienne colonne conservée pour compatibilité avec les réservations historiques.
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  phone: string | null;
 
   @Column({ name: 'starts_at', type: 'datetime' })
   startsAt: Date;
@@ -33,6 +34,9 @@ export class ReservationEntity {
 
   @Column({ type: 'enum', enum: ['en_attente', 'confirmee', 'refusee', 'annulee', 'terminee'], default: 'en_attente' })
   status: ReservationStatus;
+
+  @Column({ name: 'guest_claim_hash', type: 'char', length: 64, nullable: true })
+  guestClaimHash: string | null;
 
   @Column({ name: 'client_id', type: 'int', unsigned: true, nullable: true })
   clientId: number | null;

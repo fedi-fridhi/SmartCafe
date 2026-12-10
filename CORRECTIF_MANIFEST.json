@@ -1,0 +1,132 @@
+[
+  {
+    "path": "backend/src/complaints/complaints.controller.ts",
+    "final": "a1d02a310d1ae1d79529e7354a0292232f2efc641b5401853b37ce9e98529976",
+    "accepted": [
+      "1b6725139d3ae7ed89fe6fec4e017e6f72eef6d20da24868061df4ecbcec48fb"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "backend/test/business.e2e-spec.ts",
+    "final": "85b4cb2956dd2697055bfa4b1c2e9e24707f1a4bb92bcf86fa6c807bf87e744b",
+    "accepted": [
+      "9e2a5d482e53df8f874eaf0b0db3beca850bfd7c1f0426a2bac9a8f14055f946"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/components/shared/CustomerMessages.tsx",
+    "final": "3b36ef1edcb353229ba632a5c74b90a5a98cee9049e2fdefe1f591f061cd1976",
+    "accepted": [
+      "440b9d9f91203bd5b55720b0b474c8b5dc3df3a9fc93efb13b4c8a7291454a12"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/components/shared/FeedbackAlert.tsx",
+    "final": "c7380be166d1dfb46718497621381d4d5a07f9e275463ee019785e8c31f32ac0",
+    "accepted": [],
+    "allowMissing": true
+  },
+  {
+    "path": "frontendcafe/src/components/shared/OrderApprovals.tsx",
+    "final": "a9961da77cd57360084f602f46bd5eb2032221bbe13bcf53764c17c3dc6f537a",
+    "accepted": [
+      "a722a49bff8a2137c086dd45a0b722144914114740dc512ee29ca33d3e013488"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/lib/api-feedback.ts",
+    "final": "76cacb47cd0ff5dcf94210d2dd62ae688695096bd9690cb695ab82dfa2134a56",
+    "accepted": [],
+    "allowMissing": true
+  },
+  {
+    "path": "frontendcafe/src/lib/guest-notifications.tsx",
+    "final": "63112a236efcb6091b866a0d4d9fc6bd97215275a5d59967858f34ba599a8b9e",
+    "accepted": [
+      "60a44169d982e61cdde4289a496d2529b0ea51fa540b235e2bb9b7b31f725f87"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/routes/__root.tsx",
+    "final": "658c68cbde0914da3203fe4aca1f138e65bdf29bd8888da8b259bfae3a120e64",
+    "accepted": [
+      "619deb5f9d71aa85d9430bf54abc1cfd53e700bbba5c742c2aef988c0a3347b0"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/routes/client.tsx",
+    "final": "37151a2edf163f214cb61d2af813cda87570048be77051155b8150fbe32a7bb4",
+    "accepted": [
+      "6e83605db7050ce41cc90549db811381e75111850b44003d80e3455c794a2705"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/routes/connexion.tsx",
+    "final": "0c468925cd5aad90b47d02f2e9ee7a8dfc8aa8ccfa85875a8b3e86b3a9db9d9e",
+    "accepted": [
+      "b491330dfbb8345802880f1e2abf3ffa8834caba4a4fe3696fbfd4777a716b6a"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/routes/menu.tsx",
+    "final": "6f6a961f84c3a5aae18d9171924216ecf5ac1871e14808cbfcfb26cb1059e754",
+    "accepted": [
+      "d6d7ced155359823ec6d229d73ac3add60b427588aa555928ea75d1da614e3da"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/routes/reclamations.tsx",
+    "final": "cab2c375f0daf442fe25e13e1d217f83fe928936a31364576aa8340e39d349c9",
+    "accepted": [
+      "fed2c3d6a155a53efe18cb7e2239179c57742ade67d8be30c433e5c145b72b7f"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/routes/reservation.tsx",
+    "final": "850b8c2657383e0aab23e82d47724395ea86c5276fde1c619bbea768e086b091",
+    "accepted": [
+      "5656f39072acc1bf0a20fa556c2348a02370514f9b8f9763f527add2869b7ea4"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/routes/suivi.tsx",
+    "final": "28a69dc8f904a3d4b8abbc0547cf39a6af06ac9e8d0ae0fa5e85d8efc8d3e181",
+    "accepted": [
+      "18bb00d6a3134c60aacb88d3f8d8c20c704f05f5921c601464cdfae86958c79b"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/services/api.ts",
+    "final": "f06a815a7c9b54fe1febdf4d4632dab6d74a74a0a2227418442bd3d81b875a52",
+    "accepted": [
+      "6e126679deed918613f913b4c736d5327b10271bba4fe8dae488a257407bf895"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/styles.css",
+    "final": "341847d3842621a8e3cd2a13e0b27ff2c0634175de7f5b212fa2d5ba12e9fa51",
+    "accepted": [
+      "5edde7dbcca7c2496a2345433877735ca446d2f31acbadf4790b13b6d700d218"
+    ],
+    "allowMissing": false
+  },
+  {
+    "path": "frontendcafe/src/test/complaints-v050.test.tsx",
+    "final": "ebe43aafd03513e0c27e6c9d50ea348c088d779098fa0344c6107dfd2ca29690",
+    "accepted": [],
+    "allowMissing": true
+  }
+]

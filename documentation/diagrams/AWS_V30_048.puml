@@ -1,0 +1,53 @@
+@startuml
+left to right direction
+skinparam componentStyle rectangle
+actor "Navigateur" as U
+cloud "AWS us-east-1 — configuration préparée, non déployée" {
+ rectangle "VPC 10.20.0.0/16" {
+  rectangle "Subnets publics sur 2 AZ" {
+   component "ALB HTTPS :443\n80 → 443" as ALB
+   component "NAT EC2 unique\nprofil économique" as NAT
+   component "2 NAT Gateway\noption payante par AZ" as NG
+  }
+  rectangle "Subnets applicatifs privés (2 AZ)" {
+   component "EC2 existante\noption de transition" as E0
+   rectangle "ASG optionnel : min/desired 2, max 3" {
+    component "EC2 AZ1\nNginx + Nitro + NestJS" as E1
+    component "EC2 AZ2\nNginx + Nitro + NestJS" as E2
+   }
+   database "ElastiCache TLS\nrequis pour ASG" as R
+  }
+  rectangle "Subnets data privés (2 AZ)" {
+   database "RDS MySQL\nMulti-AZ optionnel" as DB
+  }
+  ALB --> E0 : 8080 si activée
+  ALB --> E1 : 8080 / healthz
+  ALB --> E2 : 8080 / healthz
+  E1 --> DB : 3306
+  E2 --> DB : 3306
+  E0 --> DB : 3306
+  E1 --> R : TLS
+  E2 --> R : TLS
+  E0 --> R : option
+  E1 ..> NAT : egress par défaut
+  E2 ..> NAT
+  E1 ..> NG : alternative par AZ
+  E2 ..> NG
+ }
+ cloud "S3 privé / release identifiée par hash" as S3
+ cloud "SSM SecureString / Session Manager" as SSM
+ cloud "CloudWatch métriques optionnelles" as CW
+}
+U --> ALB : HTTPS / WebSocket
+E1 ..> S3 : package / médias
+E2 ..> S3
+E1 ..> SSM : runtime / administration
+E2 ..> SSM
+ALB ..> CW
+DB ..> CW
+note bottom of DB
+Initialisation et migrations par opérateur unique,
+pas dans le bootstrap EC2.
+Aucune validation AWS live réalisée.
+end note
+@enduml

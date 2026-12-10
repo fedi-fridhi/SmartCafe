@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizeEmail, isDuplicateKey, newVerificationCode, verificationHash, equalHash, requiresEmailVerification } from '../backend/src/shared/security-utils.ts';
+import { policyFromEnv, bookingError, normalizePhone, validPhone } from '../backend/src/reservations/reservation-policy.ts';
+const policy=policyFromEnv({});
+test('verification mandatory by default and in production', () => {
+  assert.equal(requiresEmailVerification({}), true);
+  assert.equal(requiresEmailVerification({NODE_ENV:'production', EMAIL_VERIFICATION_REQUIRED:'false'}), true);
+  assert.equal(requiresEmailVerification({NODE_ENV:'development', EMAIL_VERIFICATION_REQUIRED:'false'}), false);
+});
+const now=new Date('2026-12-04T12:00:00Z');
+const slot=(value,duration=90)=>bookingError(new Date(value),duration,now,policy);
+test('email normalization across roles',()=>assert.equal(normalizeEmail('  GERANT@Example.COM '),'gerant@example.com'));
+test('duplicate DB error detection',()=>{assert.ok(isDuplicateKey({driverError:{code:'ER_DUP_ENTRY'}}));assert.ok(isDuplicateKey({code:'ER_DUP_ENTRY'}));assert.equal(isDuplicateKey(new Error()),false);});
+test('generated OTP format including leading zero support',()=>{for(let i=0;i<100;i++)assert.match(newVerificationCode(),/^\d{6}$/);});
+test('OTP hash bound to recipient, account and secret',()=>{const h=verificationHash('test-secret',1,' A@b.test ','012345');assert.ok(equalHash(h,verificationHash('test-secret',1,'a@b.test','012345')));for(const a of [['test-secret',2,'a@b.test','012345'],['test-secret',1,'c@b.test','012345'],['test-secret',1,'a@b.test','012346'],['other',1,'a@b.test','012345']])assert.equal(equalHash(h,verificationHash(...a)),false);assert.equal(equalHash(h,'bad'),false);});
+test('missing secret rejects hashing',()=>assert.throws(()=>verificationHash('',1,'a@b.test','012345')));
+test('valid booking in Tunis opening hours',()=>assert.equal(slot('2026-12-05T10:00:00+01:00'),null));
+test('past and invalid dates rejected',()=>{assert.match(slot('2026-12-03T12:00:00Z'),/future/);assert.match(slot('invalid'),/future/);});
+test('before opening rejected',()=>assert.match(slot('2026-12-05T07:59:00+01:00'),/horaires/));
+test('closing boundary and after closing',()=>{assert.equal(slot('2026-12-05T18:30:00+01:00'),null);assert.match(slot('2026-12-05T18:31:00+01:00'),/horaires/);});
+test('timezone conversion honors UTC',()=>{assert.equal(slot('2026-12-05T07:00:00Z'),null);assert.match(slot('2026-12-05T06:59:00Z'),/horaires/);});
+test('max lead time',()=>assert.match(slot('2027-02-01T10:00:00+01:00'),/30 jours/));
+test('invalid durations',()=>{for(const d of [0,-1,481,1.5])assert.match(slot('2026-12-05T10:00:00+01:00',d),/Durée/);});
+test('invalid policy does not silently disable validation',()=>assert.throws(()=>policyFromEnv({CAFE_OPEN_TIME:'20:00',CAFE_CLOSE_TIME:'08:00'})));
+test('phone format',()=>{assert.equal(normalizePhone('+216 22 333 444'),'+21622333444');assert.ok(validPhone('+216 22 333 444'));assert.ok(validPhone('22333444'));assert.equal(validPhone('abc'),false);assert.equal(validPhone('123'),false);});

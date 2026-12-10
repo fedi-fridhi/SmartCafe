@@ -1,0 +1,13 @@
+sequenceDiagram
+  actor Client
+  actor Gérant
+  participant API as NestJS
+  participant IO as Socket.IO
+  participant DB as MySQL
+  Client->>API: POST /complaints
+  API->>DB: INSERT complaints OPEN + notification gérant
+  API->>IO: complaint.created (role:gerant)
+  Gérant->>API: PATCH /complaints/:id (statut + réponse)
+  API->>DB: complaint_replies + notification client
+  API->>IO: complaint.replied
+  Client->>API: GET /complaints/mine

@@ -1,0 +1,25 @@
+@startuml
+actor "Client / Staff" as U
+participant "NestJS HTTP" as H
+participant "Socket.IO" as WS
+database MySQL as DB
+actor "Gérant / Admin historique" as G
+U -> H: Login (e-mail et mot de passe)
+H -> DB: Compte actif et vérification e-mail
+H --> U: JWT HttpOnly (id, rôle, sv)
+U -> WS: Connexion avec cookie
+WS -> DB: Compte + vérification + token non révoqué
+WS --> U: Room autorisée
+G -> H: Modifier sécurité du compte
+H -> DB: Transaction, session_version + 1
+H --> G: Modification enregistrée
+loop Toutes les 15 s (plus latence DB)
+ WS -> DB: Contrôler permissions + version
+ alt Ancien token ou compte invalide
+  WS --> U: Déconnexion serveur
+ end
+end
+U -> H: Requête avec ancien JWT
+H -> DB: Contrôler version et rôle
+H --> U: 401 si invalide
+@enduml

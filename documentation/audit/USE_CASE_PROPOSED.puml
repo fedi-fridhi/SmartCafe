@@ -1,0 +1,76 @@
+@startuml
+left to right direction
+actor Guest
+actor Client
+actor Serveur
+actor Barista
+actor "Gérant" as G
+actor "Admin historique\n(encore présent)" as A
+rectangle SmartCafe {
+ usecase "Consulter catalogue" as Menu
+ usecase "Réserver / suivre / annuler\nselon permissions" as R
+ usecase "Vérification e-mail OTP" as OTP
+ usecase "Demander présence à la table" as Presence
+ usecase "Autoriser / refuser présence" as Access
+ usecase "Commander" as O
+ usecase "Demander exception" as Ex
+ usecase "Décider exception" as Dec
+ usecase "Émettre code exceptionnel" as Code
+ usecase "Confirmer code exceptionnel" as Confirm
+ usecase "Préparer / rendre prête" as Prep
+ usecase "Servir / encaisser / départ" as Serve
+ usecase "Payer CASH / CARD_TPE\n+ pourboire" as Pay
+ usecase "Consulter reçu / suivi privé" as Receipt
+ usecase "Réclamations et échanges" as Complaint
+ usecase "Traiter / répondre / rejeter" as Handle
+ usecase "Notifications individuelles" as N
+ usecase "Archiver commandes terminées" as Arch
+ usecase "Mes encaissements" as Mine
+ usecase "Gérer café / personnel / réservations" as Mgmt
+ usecase "Statistiques / finances / historique" as Stats
+ usecase "Fidélité" as Loyalty
+ usecase "Gestion administrative historique" as Legacy
+}
+Guest -- Menu
+Client -- Menu
+Guest -- R
+Client -- R
+Guest -- OTP
+Client -- OTP
+Guest -- Presence
+Client -- Presence
+Serveur -- Access
+G -- Access
+Guest -- O
+Client -- O
+Ex .> O : <<extend>>\n[seuil normal dépassé]
+G -- Dec
+Serveur -- Code
+Guest -- Confirm
+Client -- Confirm
+Barista -- Prep
+Serveur -- Serve
+Guest -- Pay
+Client -- Pay
+Guest -- Receipt
+Client -- Receipt
+Guest -- Complaint
+Client -- Complaint
+G -- Handle
+Guest -- N
+Client -- N
+Serveur -- N
+Barista -- N
+G -- N
+Serveur -- Arch
+Barista -- Arch
+Serveur -- Mine
+G -- Mgmt
+G -- Stats
+Client -- Loyalty
+A -- Legacy
+note bottom of OTP
+OTP SMS/identité non implémentés ;
+aucune fausse preuve documentaire.
+end note
+@enduml

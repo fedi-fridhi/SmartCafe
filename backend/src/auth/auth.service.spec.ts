@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
-import { UnauthorizedException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service.js';
@@ -77,6 +77,25 @@ describe('AuthService', () => {
       await expect(
         svc.validateCredentials('inactif@smartcafe.fr', PLAIN_PASSWORD),
       ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  describe('registerClient', () => {
+    it('rejects an email already used by a manager, case-insensitively', async () => {
+      const repo = {findOneBy: async (filter:any) => {expect(filter.email).toBe(activeGerant.email); return activeGerant;}};
+      const svc=new AuthService(repo as any,jwtServiceStub);
+      await expect(svc.registerClient({name:'Test Client',email:' GERANT@SMARTCAFE.FR ',password:PLAIN_PASSWORD})).rejects.toThrow(ConflictException);
+    });
+    it('rejects an email already used by an admin, case-insensitively', async () => {
+      const adminUser: UserEntity = { ...activeGerant, id: 9, email: 'admin@smartcafe.fr', role: 'admin' };
+      const repo = {findOneBy: async (filter:any) => {expect(filter.email).toBe(adminUser.email); return adminUser;}};
+      const svc=new AuthService(repo as any,jwtServiceStub);
+      await expect(svc.registerClient({name:'Test Client',email:' ADMIN@SMARTCAFE.FR ',password:PLAIN_PASSWORD})).rejects.toThrow(ConflictException);
+    });
+    it('handles a concurrent UNIQUE constraint violation',async()=>{
+      const repo={findOneBy:async()=>null,create:(v:any)=>v,save:async()=>{throw {driverError:{code:'ER_DUP_ENTRY'}};}};
+      const svc=new AuthService(repo as any,jwtServiceStub);
+      await expect(svc.registerClient({name:'Test Client',email:'client@example.test',password:PLAIN_PASSWORD})).rejects.toThrow(ConflictException);
     });
   });
 

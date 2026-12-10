@@ -1,0 +1,47 @@
+@startuml
+actor "Guest / Client" as C
+actor Serveur as S
+actor Gérant as G
+participant "API NestJS" as API
+database MySQL as DB
+participant "Socket.IO" as WS
+actor Barista as B
+C -> API: Demande de présence (table, compte ou e-mail Guest)
+API -> DB: Demande + quota partagé 048
+API -> WS: Signal au Serveur/Gérant
+S -> API: Accepter (ou Gérant)
+API -> DB: Décision sous verrou de table
+alt Guest
+ C -> API: Demander puis vérifier OTP Gmail
+else Client connecté
+ C -> API: Activer autorisation de table
+end
+API --> C: Cookie HttpOnly lié à l'occupation
+C -> API: Commander (idempotence, panier)
+API -> DB: Verrouiller table, vérifier prix, stocks, quotas et solde
+alt Limites normales respectées
+ API -> DB: Créer commande + stock + notification
+ API -> WS: order.created après commit
+ WS --> B: Nouvelle commande
+else Dépassement admissible
+ API -> DB: Demande pending (sans commande ni stock)
+ API -> WS: approval.updated
+ WS --> G: Demande à valider
+ WS --> S: Autorisation requise
+ G -> API: Autoriser ou refuser
+ alt Autorisée
+  API -> DB: approved, order_id NULL
+  S -> API: Générer code 6 chiffres
+  API -> DB: HMAC, expiration, compteur
+  S --> C: Code exceptionnel
+  C -> API: Confirmer le code pour la demande immuable
+  API -> DB: Verrouiller, vérifier, créer, consommer le code
+  API -> WS: order.created après commit
+  WS --> B: Nouvelle commande
+ else Refus / expiration
+  API -> DB: État final sans vente ni stock
+ end
+else Plafond absolu dépassé
+ API --> C: Refus
+end
+@enduml

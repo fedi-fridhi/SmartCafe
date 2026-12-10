@@ -1,0 +1,20 @@
+sequenceDiagram
+  actor Visiteur
+  participant Front as React
+  participant API as NestJS
+  participant DB as MySQL
+  participant Mail as SMTP
+  Visiteur->>Front: Nom, e-mail, téléphone, créneau
+  Front->>API: POST /reservations/guest/email/request
+  API->>DB: quota + hash du code
+  API->>Mail: code temporaire
+  Visiteur->>API: POST /reservations/guest/email/verify
+  API-->>Front: preuve à usage unique
+  Front->>API: POST /reservations (preuve + téléphone)
+  API->>DB: SELECT FOR UPDATE table + chevauchements
+  alt créneau libre et horaire Tunis
+    API->>DB: INSERT reservation (référence SC-…)
+    API-->>Front: référence publique + code privé
+  else passé, hors horaires, ou table occupée
+    API-->>Front: 409 / 400
+  end

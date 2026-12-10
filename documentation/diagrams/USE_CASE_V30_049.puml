@@ -1,0 +1,27 @@
+@startuml
+left to right direction
+actor Guest
+actor Client
+actor Serveur
+actor Barista
+actor Gerant
+rectangle SmartCafe {
+ usecase "Voir tables disponibles" as A
+ usecase "Commander café avec/sans arôme" as B
+ usecase "Configurer arômes et cafés" as C
+ usecase "Encaisser CASH / TPE" as D
+ usecase "Préparer les variantes" as E
+ usecase "Libérer et nettoyer table" as F
+ usecase "Consulter historique et reçu" as G
+}
+Guest --> A
+Client --> A
+Guest --> B
+Client --> B
+Gerant --> C
+Serveur --> D
+Barista --> E
+Serveur --> F
+Guest --> G
+Client --> G
+@enduml

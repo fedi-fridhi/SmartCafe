@@ -1,0 +1,30 @@
+sequenceDiagram
+  actor U as Client / Staff
+  participant FE as React (/connexion)
+  participant API as NestJS AuthController
+  participant EV as EmailVerificationService
+  participant DB as MySQL (users / user_email_verifications)
+  participant SMTP as Nodemailer (si SMTP_ENABLED=true)
+
+  U->>FE: Inscription (nom, email, mot de passe)
+  FE->>API: POST /api/auth/register
+  API->>DB: normalizeEmail() + CHECK UNIQUE (tous rôles)
+  alt E-mail déjà utilisé (admin, gérant, barista, serveur ou client)
+    DB-->>API: Conflit / ER_DUP_ENTRY
+    API-->>FE: 409 Impossible de créer ce compte
+  else Nouveau compte
+    DB-->>API: INSERT users (role='client')
+    opt EMAIL_VERIFICATION_REQUIRED=true
+      API->>EV: Génère code HMAC (TTL 10 min, quota 5/h)
+      EV->>DB: INSERT/UPDATE user_email_verifications
+      EV->>SMTP: Envoi code temporaire
+      API-->>FE: { verificationRequired: true }
+      U->>FE: Saisit code OTP
+      FE->>API: POST /api/auth/email/verify
+      API->>DB: verified_at = UTC_TIMESTAMP(3)
+    end
+  end
+  U->>FE: Connexion
+  FE->>API: POST /api/auth/login
+  API->>DB: bcrypt.compare() + assertVerified()
+  API-->>FE: Set-Cookie smartcafe_token (HttpOnly, SameSite=Lax)

@@ -1,0 +1,101 @@
+#!/bin/bash
+set -euo pipefail
+# No raw journal messages or HTTP URLs are forwarded to CloudWatch.
+retry_l6() { for i in $(seq 1 6); do "$@" && return 0; sleep 10; done; return 1; }
+retry_l6 dnf install -y amazon-cloudwatch-agent python3 logrotate
+install -d -m 0750 /var/log/smartcafe-l6 /var/lib/smartcafe-l6 /opt/smartcafe-l6
+printf '%s' '${exporter_b64}' | base64 -d > /opt/smartcafe-l6/journal-export.py
+chmod 750 /opt/smartcafe-l6/journal-export.py
+cat > /etc/systemd/system/smartcafe-l6-journal.service <<'UNIT'
+[Unit]
+Description=SmartCafe L6 journal exporter (privacy filtered)
+After=systemd-journald.service
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/smartcafe-l6/journal-export.py
+Restart=always
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+[Install]
+WantedBy=multi-user.target
+UNIT
+# Preserve the working app Nginx config if monitoring installation fails.
+cp -p /etc/nginx/conf.d/smartcafe.conf /opt/smartcafe-l6/smartcafe.conf.pre-l6
+rollback_nginx() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cp -p /opt/smartcafe-l6/smartcafe.conf.pre-l6 /etc/nginx/conf.d/smartcafe.conf
+    rm -f /etc/nginx/conf.d/00-smartcafe-l6-log-format.conf /etc/nginx/conf.d/01-smartcafe-l6-probe.conf
+  fi
+  exit "$rc"
+}
+trap rollback_nginx EXIT
+# nginx conf.d files are included in the http context on AL2023.
+# JSON uses only numeric status/time and a whitelisted HTTP method class.
+cat > /etc/nginx/conf.d/00-smartcafe-l6-log-format.conf <<'NGINX'
+map $request_method $smartcafe_l6_method {
+  default OTHER;
+  GET GET;
+  POST POST;
+  PUT PUT;
+  PATCH PATCH;
+  DELETE DELETE;
+  OPTIONS OPTIONS;
+  HEAD HEAD;
+}
+log_format smartcafe_l6 escape=json '{"time":"$time_iso8601","method":"$smartcafe_l6_method","status":$status,"duration":$request_time}';
+NGINX
+# Local-only fault injection route: actual Nginx 503 responses, never exposed through ALB.
+cat > /etc/nginx/conf.d/01-smartcafe-l6-probe.conf <<'NGINX'
+server {
+  listen 127.0.0.1:18080;
+  server_name localhost;
+  access_log /var/log/nginx/smartcafe-access.log smartcafe_l6;
+  location = /l6-probe { return 503; }
+  location / { return 404; }
+}
+NGINX
+# Server scope overrides inherited default access log for SmartCafe only.
+# Error output via syslog is classified by the journal exporter; raw local journal stays local.
+python3 - <<'PY'
+from pathlib import Path
+p = Path('/etc/nginx/conf.d/smartcafe.conf')
+s = p.read_text()
+if 'access_log /var/log/nginx/smartcafe-access.log smartcafe_l6;' not in s:
+    marker = '  server_name _;'
+    if s.count(marker) != 1: raise SystemExit('L6: unexpected Nginx server template')
+    s = s.replace(marker, marker+'\n  access_log /var/log/nginx/smartcafe-access.log smartcafe_l6;\n  error_log syslog:server=unix:/dev/log,tag=smartcafe_nginx_error warn;')
+    p.write_text(s)
+PY
+# Distro nginx logrotate covers /var/log/nginx/*.log; verify at install time.
+if ! grep -Eq '/var/log/nginx/\*\.log|/var/log/nginx/smartcafe-access\.log' /etc/logrotate.d/nginx 2>/dev/null; then
+  cat > /etc/logrotate.d/smartcafe-l6-nginx <<'ROTATE'
+/var/log/nginx/smartcafe-access.log {
+  daily
+  maxsize 8M
+  rotate 3
+  missingok
+  notifempty
+  compress
+  delaycompress
+  create 0640 nginx root
+  postrotate
+    /usr/bin/systemctl kill -s USR1 nginx.service >/dev/null 2>&1 || true
+  endscript
+}
+ROTATE
+fi
+systemctl enable --now logrotate.timer
+install -d -m 0755 /opt/aws/amazon-cloudwatch-agent/etc
+printf '%s' '${agent_config_b64}' | base64 -d > /opt/aws/amazon-cloudwatch-agent/etc/smartcafe-l6.json
+chmod 600 /opt/aws/amazon-cloudwatch-agent/etc/smartcafe-l6.json
+systemctl daemon-reload
+systemctl enable --now smartcafe-l6-journal.service
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/smartcafe-l6.json -s
+systemctl enable amazon-cloudwatch-agent
+systemctl is-active --quiet amazon-cloudwatch-agent
+nginx -t
+echo '[SmartCafe L6] Logging services installed; CloudWatch ingestion must be verified.'

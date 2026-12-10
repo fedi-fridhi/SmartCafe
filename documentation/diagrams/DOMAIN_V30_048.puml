@@ -1,0 +1,88 @@
+@startuml
+hide methods
+class UserEntity {
+ id : int
+ email : string
+ role : enum
+ active : boolean
+ sessionVersion : int
+}
+class ReservationEntity {
+ id : int
+ reference : string
+ clientId : int?
+ guestClaimHash : string?
+ status : enum
+}
+class CafeTable {
+ id : int
+ status : enum
+ occupiedSince : datetime?
+}
+class OrderEntity {
+ id : int
+ reference : string
+ status : enum
+ paymentStatus : enum
+ total : decimal
+ guestTrackingHash : string?
+}
+class OrderItemEntity {
+ quantity : int
+ unitPrice : decimal
+ unitCost : decimal?
+}
+class PaymentRecordEntity {
+ amount : decimal
+ tip : decimal
+ kind : payment/refund
+ recordedBy : int
+ recordedByName : string?
+ cashReceived : decimal?
+ cashChange : decimal?
+}
+class NotificationEntity {
+ eventKey : string
+ recipientRole : string?
+ recipientUserId : int?
+}
+class EmailOutboxEntity {
+ reservationId : int?
+ orderId : int?
+ encryptedPayload : text?
+ status : enum
+}
+class "guest_rate_windows (SQL)" as Quota {
+ key_hash : HMAC
+ attempts : int
+ expires_at : datetime
+}
+class "order_staff_archive (SQL)" as Archive
+class "notification_user_state (SQL)" as NoteState
+class "order_approvals (SQL)" as Approval
+class "table_access_requests (SQL)" as Presence
+class "table_email_access (SQL)" as Grant
+class "guest_tracking_sessions (SQL)" as GuestSession
+UserEntity "0..1" -- "0..*" ReservationEntity : client
+UserEntity "0..1" -- "0..*" OrderEntity : client
+CafeTable "1" -- "0..*" ReservationEntity
+CafeTable "1" -- "0..*" OrderEntity
+OrderEntity "1" -- "1..*" OrderItemEntity
+OrderEntity "1" -- "0..*" PaymentRecordEntity
+UserEntity "1" -- "0..*" PaymentRecordEntity : recordedBy
+UserEntity -- NoteState
+NotificationEntity -- NoteState
+OrderEntity -- Archive
+UserEntity -- Archive
+CafeTable -- Presence
+CafeTable -- Grant
+CafeTable -- Approval
+OrderEntity "0..1" -- "0..1" Approval
+ReservationEntity "0..1" -- "0..*" EmailOutboxEntity
+OrderEntity "0..1" -- "0..*" EmailOutboxEntity
+note bottom of Quota
+Compteur partagé, pas de données nominatives en clair.
+Associations représentées conceptuellement ;
+les contraintes FK réelles sont définies dans le SQL.
+end note
+@enduml

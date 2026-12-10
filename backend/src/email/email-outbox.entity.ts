@@ -7,8 +7,19 @@ export class EmailOutboxEntity {
   @PrimaryGeneratedColumn({ type: 'int', unsigned: true })
   id: number;
 
-  @Column({ name: 'reservation_id', type: 'int', unsigned: true, unique: true })
-  reservationId: number;
+  @Column({ name: 'reservation_id', type: 'int', unsigned: true, nullable:true })
+  reservationId: number | null;
+
+  @Column({name:'order_id',type:'int',unsigned:true,nullable:true}) orderId: number | null;
+
+  @Column({ name: "event_type", length: 20, default: "confirmee" })
+  eventType: string;
+
+  @Column({ name: "encrypted_payload", type: "text", nullable: true, select: false })
+  encryptedPayload: string | null;
+
+  @Column({ name: "next_attempt_at", type: "datetime", precision: 3, nullable: true })
+  nextAttemptAt: Date | null;
 
   @Column({ length: 255 })
   recipient: string;

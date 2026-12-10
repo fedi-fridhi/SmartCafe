@@ -1,0 +1,23 @@
+@startuml
+actor Guest
+participant "Page réservation" as UI
+participant API
+participant "SMTP Gmail" as SMTP
+database MySQL as DB
+actor "Gérant" as G
+Guest -> UI: Choisir créneau, table, e-mail
+UI -> API: Demander OTP
+API -> DB: Quotas partagés + vérification rôle
+API -> SMTP: OTP
+Guest -> UI: Code reçu
+UI -> API: Vérifier code
+API -> DB: Preuve à durée limitée
+UI -> API: Créer réservation avec preuve
+API -> DB: Verrou table, capacité, horaires, chevauchement
+API -> DB: Réservation + notification + outbox
+API --> UI: Référence et code privé
+G -> API: Confirmer ou refuser
+API -> DB: Transition et outbox
+API --> UI: Signal temps réel / suivi autorisé
+DB ..> SMTP: Worker outbox, envoi avec reprises
+@enduml

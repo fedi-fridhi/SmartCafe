@@ -9,6 +9,6 @@ export class CreateTableDto {
   @Min(1)
   capacity: number;
 
-  @IsIn(['salle', 'terrasse'])
+  @IsIn(['salle', 'terrasse', 'salon', 'Salle', 'Terrasse', 'Salon'])
   zone: string;
 }
