@@ -2,10 +2,11 @@
 locals {
   # Only non-secret deployment metadata goes into EC2 user_data.
   app_bootstrap = templatefile("${path.module}/cloud-init-app.sh.tftpl", {
-    deploy_bucket          = var.s3_deploy_bucket
-    photos_bucket          = var.s3_photos_bucket
-    aws_region             = var.region
-    public_app_url         = var.public_app_url
+    deploy_bucket = var.s3_deploy_bucket
+    photos_bucket = var.s3_photos_bucket
+    aws_region    = var.region
+
+    public_app_url         = local.demo_url
     runtime_parameter_name = var.runtime_parameter_name
     db_host                = aws_db_instance.mysql.address
     db_user                = var.db_username
@@ -13,6 +14,7 @@ locals {
     require_redis          = var.enable_asg ? "true" : "false"
     smtp_egress_port       = tostring(var.smtp_egress_port)
     release_md5            = filemd5("${path.module}/${var.application_zip_path}")
+    l6_bootstrap           = local.l6_bootstrap
   })
 }
 
@@ -32,8 +34,8 @@ resource "aws_lb" "public" {
 
   lifecycle {
     precondition {
-      condition     = (var.enable_legacy_app || var.enable_asg) && var.acm_certificate_arn != "" && can(regex("^https://[A-Za-z0-9.-]+$", var.public_app_url)) && var.runtime_parameter_name != ""
-      error_message = "Configurez le service applicatif et le nom du parametre SSM SecureString."
+      condition     = var.enable_legacy_app && !var.enable_asg && var.runtime_parameter_name != ""
+      error_message = "Demo requires the single app instance and SSM runtime."
     }
   }
 }
@@ -59,22 +61,16 @@ resource "aws_lb_target_group" "app" {
 }
 
 # ==========================================
-# HTTP Listener - Redirect to HTTPS
+# HTTP Listener - forward to application
 # ==========================================
 
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.public.arn
   port              = 80
   protocol          = "HTTP"
-
   default_action {
-    type = "redirect"
-
-    redirect {
-      port        = "443"
-      protocol    = "HTTPS"
-      status_code = "HTTP_301"
-    }
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.app.arn
   }
 }
 
@@ -82,18 +78,6 @@ resource "aws_lb_listener" "http" {
 # HTTPS Listener
 # ==========================================
 
-resource "aws_lb_listener" "https" {
-  load_balancer_arn = aws_lb.public.arn
-  port              = 443
-  protocol          = "HTTPS"
-  certificate_arn   = var.acm_certificate_arn
-  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-
-  default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.app.arn
-  }
-}
 
 # ==========================================
 # Terraform State Migration
@@ -134,7 +118,8 @@ resource "aws_instance" "app" {
     http_tokens   = "required"
   }
 
-  user_data = local.app_bootstrap
+  monitoring = var.enable_cloudwatch_monitoring && var.l6_detailed_monitoring
+  user_data  = local.app_bootstrap
 
   depends_on = [
     aws_route_table_association.app,
@@ -148,6 +133,13 @@ resource "aws_instance" "app" {
   ]
 
   user_data_replace_on_change = true
+
+  lifecycle {
+    precondition {
+      condition     = length(base64encode(local.app_bootstrap)) <= 21844
+      error_message = "EC2 user_data exceeds safe 16 KiB limit; shorten bootstrap payload."
+    }
+  }
 
   tags = {
     Name = "${var.project_prefix}-app-private"
@@ -259,7 +251,7 @@ resource "aws_autoscaling_group" "app" {
     aws_route_table_association.app,
     aws_route_table_association.public,
     aws_s3_object.app,
-    aws_lb_listener.https,
+    aws_lb_listener.http,
     aws_vpc_security_group_egress_rule.app_external,
     aws_vpc_security_group_egress_rule.app_mysql,
     aws_vpc_security_group_egress_rule.app_redis,

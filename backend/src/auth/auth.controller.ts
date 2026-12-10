@@ -53,7 +53,7 @@ export class AuthController {
       httpOnly: true,
       sameSite: 'lax',
       maxAge: COOKIE_MAX_AGE_MS,
-      secure: process.env.NODE_ENV === 'production',
+      secure: sessionCookieOptions().secure,
     });
     return { id: user.id, role: user.role, email: user.email, name: user.name };
   }
@@ -88,7 +88,7 @@ export class AuthController {
       sameSite: 'lax',
       maxAge: COOKIE_MAX_AGE_MS,
       // En production (HTTPS), ajouter secure: true
-      secure: process.env.NODE_ENV === 'production',
+      secure: sessionCookieOptions().secure,
     });
 
     // Réponse sans token — le cookie est la seule forme de session

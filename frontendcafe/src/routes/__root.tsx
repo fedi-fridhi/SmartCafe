@@ -90,7 +90,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <StoreProvider>
         <SessionProviders />
-        <Toaster />
+        <Toaster richColors closeButton position="top-center" toastOptions={{ duration: 6500 }} />
       </StoreProvider>
     </QueryClientProvider>
   );

@@ -1,3 +1,4 @@
+import { FeedbackAlert } from "@/components/shared/FeedbackAlert";
 import { formatDateTime } from "@/lib/notification-navigation";
 import { useGuestNotifications } from "@/lib/guest-notifications";
 import { useNotificationFocus,resourceAttributes } from "@/lib/notification-navigation";
@@ -82,7 +83,7 @@ function SuiviVisiteur() {
       <label className="text-sm font-medium">Code privé<Input className="mt-2 font-mono uppercase tracking-widest" placeholder="Ex. K7M4P9R2TX" required value={trackingToken} maxLength={64} autoComplete="off" onChange={e => {trackingRequest.current++;setLoading(false);setOrder(null);setTrackingToken(e.target.value.toUpperCase());}} /></label>
       <Button type="submit" disabled={loading} className="self-end sm:col-span-2"><RefreshCw className="mr-2 h-4 w-4"/>{loading ? 'Recherche…' : 'Actualiser'}</Button>
     </form>
-    {error && <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</p>}
+    {error && <FeedbackAlert message={error} onClose={()=>setError("")}/>}
     {order && <article {...resourceAttributes("guest-order",order.reference)} className="mt-8 overflow-hidden rounded-[2rem] border bg-card shadow-lg">
       <div className="bg-[#39261b] px-5 py-12 text-center text-white">
         <Coffee className="mx-auto mb-4 h-12 w-12 text-[#e8b98a]" />
@@ -105,7 +106,7 @@ function SuiviVisiteur() {
           const request=await api.requestGuestPayment({guestName:guestName.trim(),trackingToken:trackingToken.trim().toUpperCase()},method,tip);
           setOrder(current=>current?.reference===order.reference?{...current,paymentRequest:request}:current);
         }}/>}
-        {order.paymentStatus!=='non_paye'&&<section className="space-y-2"><h3 className="font-semibold">Reçus de paiement</h3>{receiptError&&<p role="alert">{receiptError}</p>}{receipts.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2"><span>{formatPrice(r.amount+r.tip)} · Pourboire : {formatPrice(r.tip)}{r.recordedByName&&<small className="block">Encaissement : {r.recordedByName}</small>}{r.method&&<small className="block">{r.method} · {formatDateTime(r.createdAt)}</small>}</span><Button variant="outline" size="sm" onClick={()=>void api.downloadGuestReceipt({guestName:guestName.trim(),trackingToken:trackingToken.trim().toUpperCase()},r.id).catch(e=>toast.error(e.message))}>Télécharger le PDF</Button></div>)}</section>}
+        {order.paymentStatus!=='non_paye'&&<section className="space-y-2"><h3 className="font-semibold">Reçus de paiement</h3>{receiptError&&<FeedbackAlert message={receiptError}/>}{receipts.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2"><span>{formatPrice(r.amount+r.tip)} · Pourboire : {formatPrice(r.tip)}{r.recordedByName&&<small className="block">Encaissement : {r.recordedByName}</small>}{r.method&&<small className="block">{r.method} · {formatDateTime(r.createdAt)}</small>}</span><Button variant="outline" size="sm" onClick={()=>void api.downloadGuestReceipt({guestName:guestName.trim(),trackingToken:trackingToken.trim().toUpperCase()},r.id).catch(e=>toast.error(e.message))}>Télécharger le PDF</Button></div>)}</section>}
         <Button asChild variant="outline"><Link to="/reclamations">Mes réclamations</Link></Button>
         {order.consumption?.state==='expired'&&<Link to="/menu" className="block font-semibold underline">Effectuer une nouvelle commande</Link>}
         {finished && <div className="rounded-xl bg-secondary p-4 text-sm">Cette commande est terminée. <Link to="/menu" className="font-semibold text-primary underline">Passer une nouvelle commande</Link></div>}

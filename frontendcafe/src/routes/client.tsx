@@ -1,3 +1,4 @@
+import { FeedbackAlert } from "@/components/shared/FeedbackAlert";
 import { MyApprovalList } from "@/components/shared/OrderApprovals";
 import { formatDateTime, resourceAttributes, useNotificationFocus } from "@/lib/notification-navigation";
 import { ConsumptionNotice } from "@/components/shared/NotificationBell";
@@ -140,7 +141,7 @@ function ClientSpace() {
       <PageTitle title="Mon espace Client" subtitle="Vos données personnelles SmartCafé." />
       {target?.resource==="reservation"&&target.id&&!reservations.some(r=>String(r.id)===target.id)&&<p role="status">Cette réservation n’est plus disponible.</p>}
       {target?.resource==="order"&&target.id&&!orders.some(o=>String(o.id)===target.id)&&<p role="status">Cette commande n’est plus disponible.</p>}
-      {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
+      {error && <FeedbackAlert message={error} onClose={()=>setError(null)}/>}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex h-auto flex-wrap justify-start gap-2"><TabsTrigger value="overview">Tableau de bord</TabsTrigger><TabsTrigger value="reservations">Réservations</TabsTrigger><TabsTrigger value="commandes">Commandes</TabsTrigger><TabsTrigger value="fidelite">Fidélité</TabsTrigger><TabsTrigger value="reclamations">Mes réclamations</TabsTrigger><TabsTrigger value="paiements">Paiements</TabsTrigger><TabsTrigger value="profil">Mon profil</TabsTrigger></TabsList>
         <TabsContent value="overview" className="mt-5 grid gap-3 sm:grid-cols-3">{[{tab:"reservations",label:"Réservations actives",value:reservations.filter(r=>["en_attente","confirmee"].includes(r.status)).length},{tab:"commandes",label:"Commandes",value:orders.length},{tab:"fidelite",label:"Points de fidélité",value:loyalty?.points??"—"}].map(item=><button type="button" key={item.tab} className="rounded-xl border bg-card p-5 text-left" onClick={()=>setActiveTab(item.tab)}><span className="block text-sm text-muted-foreground">{item.label}</span><strong className="text-2xl">{item.value}</strong></button>)}</TabsContent>
@@ -221,7 +222,7 @@ function ClientSpace() {
             
             {user?.email && <p className="mt-2 text-xs text-[#e4c8b1]">Compte fidélité : {user.email}</p>}
           </div>
-          {loyaltyError && <div role="alert" className="rounded-xl border border-destructive p-4 text-destructive">{loyaltyError}<Button variant="outline" size="sm" className="ml-3" onClick={() => void reloadLoyalty()}>Réessayer</Button></div>}
+          {loyaltyError && <FeedbackAlert message={loyaltyError} onClose={()=>setLoyaltyError(null)}><Button variant="outline" size="sm" onClick={() => void reloadLoyalty()}>Réessayer</Button></FeedbackAlert>}
           <section className="rounded-xl border bg-card p-4"><h2 className="font-semibold">Historique des points</h2>{loyalty&&<><p>Gagnés : {loyalty.transactions.filter(t=>t.pointsDelta>0).reduce((n,t)=>n+t.pointsDelta,0)} · Utilisés / débités : {loyalty.transactions.filter(t=>t.pointsDelta<0).reduce((n,t)=>n-t.pointsDelta,0)}</p>{loyalty.transactions.map(t=><div key={t.id} className="flex justify-between gap-2 border-b py-2 text-sm"><span>{t.reason} · {formatDateTime(t.createdAt)}</span><strong>{t.pointsDelta>0?"+":""}{t.pointsDelta}</strong></div>)}</>}</section>
           <section aria-label="Récompenses disponibles">
             <h2 className="mb-3 flex items-center gap-2 text-xl font-semibold"><Gift className="h-5 w-5"/> Récompenses disponibles</h2>

@@ -110,3 +110,15 @@
 
 /* Notification links highlight only the authorised, rendered resource. */
 .notification-focus { outline: 3px solid #a66c3c; outline-offset: 3px; scroll-margin-top: 6rem; }
+
+/* V050 – accessible, persistent feedback; Sonner remains the shared toaster. */
+.sc-feedback { animation: sc-feedback-in 180ms ease-out both; }
+@keyframes sc-feedback-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .sc-feedback { animation: none; } }
+:where(input, textarea, select):user-invalid, :where(input, textarea, select)[aria-invalid="true"] { border-color: #bd3434 !important; }
+[data-sonner-toast][data-type="error"] { background: #fff1f1 !important; color: #8b2020 !important; border-color: #efb6b6 !important; }
+[data-sonner-toast][data-type="success"] { background: #effaf1 !important; color: #205a33 !important; border-color: #b4d8bc !important; }
+[data-sonner-toast][data-type="warning"] { background: #fff6e8 !important; color: #82480e !important; border-color: #ebc795 !important; }
+[data-sonner-toast][data-type="info"] { background: #eef6ff !important; color: #204c79 !important; border-color: #b6d2ef !important; }
+[data-sonner-toast] [data-title], [data-sonner-toast] [data-description] { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+[data-sonner-toast] [data-title] { font-weight: 600; }

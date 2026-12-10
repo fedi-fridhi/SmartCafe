@@ -1,3 +1,4 @@
+import { FeedbackAlert, FieldFeedback } from "@/components/shared/FeedbackAlert";
 import { useGuestNotifications } from "@/lib/guest-notifications";
 import { useNotificationFocus, resourceAttributes } from "@/lib/notification-navigation";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -120,18 +121,20 @@ export function ReservationPage() {
   const emailLock = useRef(false);
   const [emailBusy,setEmailBusy]=useState(false);
   const [emailMessage,setEmailMessage]=useState("");
-  useEffect(()=>{let active=true;api.reservationConfig().then(c=>{if(active)setEmailRequired(c.emailVerificationRequired);}).catch(()=>{if(active)setEmailMessage("Configuration de sécurité indisponible. Actualisez la page.");});return()=>{active=false;};},[]);
+  const [emailFailed,setEmailFailed]=useState(false);
+  const [emailTouched,setEmailTouched]=useState(false);
+  useEffect(()=>{let active=true;api.reservationConfig().then(c=>{if(active)setEmailRequired(c.emailVerificationRequired);}).catch(()=>{if(active){setEmailFailed(true);setEmailMessage("Configuration de sécurité indisponible. Actualisez la page.");}});return()=>{active=false;};},[]);
   useEffect(() => {
     if (!emailProof || !proofDeadline) return;
     const timer = window.setTimeout(() => {
-      setEmailProof(""); setEmailCode(""); setEmailMessage("Vérification expirée. Demandez un nouveau code.");
+      setEmailProof(""); setEmailCode(""); setEmailFailed(true); setEmailMessage("Vérification expirée. Demandez un nouveau code.");
     }, Math.max(0, proofDeadline - Date.now()));
     return () => window.clearTimeout(timer);
   }, [emailProof, proofDeadline]);
   async function verifyEmail(send:boolean) {
     if (emailLock.current || submitLock.current) return;
     emailLock.current=true;
-    setEmailBusy(true);setEmailMessage("");
+    setEmailBusy(true);setEmailMessage("");setEmailFailed(false);
     try {
       if (send) {setEmailProof("");await api.requestGuestEmail(email.trim());setEmailMessage("Code demandé. Consultez votre boîte e-mail.");}
       else {
@@ -142,7 +145,7 @@ export function ReservationPage() {
         setProofDeadline(requestedAt + 15 * 60_000);
         setEmailMessage("Adresse vérifiée pour cette réservation.");
       }
-    } catch(e) {setEmailMessage(e instanceof Error?e.message:"Vérification impossible");}
+    } catch(e) {setEmailFailed(true);setEmailMessage(e instanceof Error?e.message:"Vérification impossible");}
     finally {emailLock.current=false;setEmailBusy(false);}
   }
   const [tables, setTables] = useState<TableRecord[]>([]);
@@ -164,6 +167,7 @@ export function ReservationPage() {
   const trackedStatus=useRef<string|null>(null);
   const trackedBooking=useRef(verifiedBooking); trackedBooking.current=verifiedBooking;
   const [verifyResult, setVerifyResult] = useState<string | null>(null);
+  const [verifyFailed,setVerifyFailed]=useState(false);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const refreshAvailability = useRef<() => void>(() => {});
   useNotificationFocus("/reservation", tab => {
@@ -247,7 +251,7 @@ export function ReservationPage() {
     event.preventDefault();
     if (submitLock.current || emailLock.current || blockedReason || selectedId === null) return;
     if (role !== "client" && emailRequired && Date.now() >= proofDeadline) {
-      setEmailProof(""); setEmailCode(""); setEmailMessage("Vérification expirée. Demandez un nouveau code."); return;
+      setEmailProof(""); setEmailCode(""); setEmailFailed(true); setEmailMessage("Vérification expirée. Demandez un nouveau code."); return;
     }
     submitLock.current = true;
     setSubmitting(true);
@@ -282,7 +286,7 @@ export function ReservationPage() {
     event.preventDefault();
     if (verifyBusy) return;
     setVerifyBusy(true);
-    setVerifyResult(null);setCanCancel(false);setVerifiedBooking(null);
+    setVerifyFailed(false);setVerifyResult(null);setCanCancel(false);setVerifiedBooking(null);
     try {
       const booking = verifyReference.trim() ? await api.findGuestReference(verifyReference.trim().toUpperCase(),verifyCode.trim()) : await api.verifyGuestReservation({ visitorName: verifyName.trim(), code: verifyCode.trim() });
       setVerifiedBooking({reference:booking.reference,code:verifyCode.trim()});
@@ -291,7 +295,7 @@ export function ReservationPage() {
       setCanCancel(!!verifyReference.trim() && ['en_attente','confirmee'].includes(booking.status) && new Date(booking.startsAt).getTime()>Date.now());
       const statuses: Record<string, string> = { en_attente: 'En attente de confirmation', confirmee: 'Confirmée', refusee: 'Refusée', annulee: 'Annulée', terminee: 'Terminée' };
       setVerifyResult(`Réservation ${booking.reference} : ${statuses[booking.status] ?? booking.status}.`);
-    } catch { setVerifyResult('Réservation non retrouvée : vérifiez votre code et vos informations.'); }
+    } catch { setVerifyFailed(true);setVerifyResult('Réservation non retrouvée : vérifiez votre code et vos informations.'); }
     finally { setVerifyBusy(false); }
   }
 
@@ -321,8 +325,8 @@ export function ReservationPage() {
   async function cancelGuest() {
     if (!canCancel || !verifiedBooking || verifyBusy || !window.confirm("Annuler cette réservation ?")) return;
     setVerifyBusy(true);
-    try {await api.cancelGuestReference(verifiedBooking.reference,verifiedBooking.code);setVerifyResult("Réservation annulée.");setBookingStatus("annulee");trackedStatus.current="annulee";setCanCancel(false);void guestTracking.refreshBooking().catch(()=>{});refreshAvailability.current();}
-    catch(e){setVerifyResult(e instanceof Error?e.message:"Annulation impossible");}
+    try {setVerifyFailed(false);await api.cancelGuestReference(verifiedBooking.reference,verifiedBooking.code);setVerifyResult("Réservation annulée.");setBookingStatus("annulee");trackedStatus.current="annulee";setCanCancel(false);void guestTracking.refreshBooking().catch(()=>{});refreshAvailability.current();}
+    catch(e){setVerifyFailed(true);setVerifyResult(e instanceof Error?e.message:"Annulation impossible");}
     finally{setVerifyBusy(false);}
   }
 
@@ -345,7 +349,7 @@ export function ReservationPage() {
             <label className="text-sm">Code privé<Input className="mt-1 font-mono uppercase tracking-widest" required maxLength={10} autoComplete="off" value={verifyCode} onChange={e => {setVerifyCode(e.target.value.toUpperCase());setCanCancel(false);setVerifiedBooking(null);setVerifyResult(null);trackedStatus.current=null;}} placeholder="Ex. K7M4P9R2TX"/></label>
             <Button type="submit" className="sm:col-span-2" disabled={verifyBusy}>{verifyBusy ? 'Vérification…' : 'Vérifier ma réservation'}</Button>
             {canCancel && <Button type="button" variant="outline" disabled={verifyBusy} onClick={()=>void cancelGuest()}>Annuler ma réservation</Button>}
-            {verifyResult && <p role="status" className="sm:col-span-2 rounded-xl bg-[#f1e6d9] p-3 text-sm">{verifyResult}</p>}
+            {verifyResult && <div className="sm:col-span-2"><FeedbackAlert kind={verifyFailed?"error":"info"} message={verifyResult} onClose={()=>setVerifyResult(null)}/></div>}
           </form>
           {verifiedBooking && verifiedBooking.code === verifyCode.trim() && <Button asChild variant="outline" className="mt-3"><Link to="/reclamations">Mes réclamations</Link></Button>}
         </details>
@@ -371,7 +375,7 @@ export function ReservationPage() {
 
             <div className="bg-[#f9f4ed] p-4 sm:p-6">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e8dbca] bg-white/85 px-4 py-3 text-xs"><span className="flex items-center gap-2 font-semibold"><span className="h-2.5 w-2.5 rounded-full bg-[#719875]" /> {availabilityLoading ? "Recherche des disponibilités…" : `${capacityFree} table${capacityFree > 1 ? "s" : ""} disponible${capacityFree > 1 ? "s" : ""} pour ${people} personne${people > 1 ? "s" : ""}`}</span><span className="text-[#998173]">Créneau de 90 minutes · confirmation par le gérant</span></div>
-              {availabilityError && <p role="alert" className="mb-4 rounded-xl border border-[#edc9c2] bg-[#fff0ed] p-3 text-sm text-[#a44538]">{availabilityError}</p>}
+              {availabilityError && <FeedbackAlert message={availabilityError} onClose={()=>setAvailabilityError(null)}/>}
 
               <div className="space-y-5">
                 {zoneOptions.filter((item) => zone === "Toutes" || item.name === zone).map((item) => {
@@ -405,9 +409,9 @@ export function ReservationPage() {
               </div>
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#faf6f0] p-3 text-xs"><div><p className="text-[#988274]">Date</p><p className="mt-1 font-semibold">{date ? new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "—"}</p></div><div><p className="text-[#988274]">Horaire</p><p className="mt-1 font-semibold">{time} · {people} pers.</p></div></div>
               <div><Label htmlFor="customer-name" className="mb-1.5 block text-xs">Nom complet</Label><Input id="customer-name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Votre nom et prénom" value={name} disabled={submitting} onChange={(e) => { setName(e.target.value); setSubmitError(null); }} /></div>
-              <div><Label htmlFor="customer-email" className="mb-1.5 block text-xs">Adresse e-mail</Label><Input id="customer-email" required type="email" autoComplete="email" placeholder="vous@exemple.com" value={reservationEmail} onChange={(e) => {setEmail(e.target.value);setEmailProof("");setEmailCode("");setEmailMessage("");setSubmitError(null);}} disabled={emailBusy || submitting || role === "client"} /></div>
-              {role !== "client" && <><div><Label htmlFor="customer-phone" className="mb-1.5 block text-xs">Téléphone</Label><Input id="customer-phone" required type="tel" autoComplete="tel" maxLength={30} placeholder="+216 XX XXX XXX" value={phone} disabled={submitting} onChange={e=>{setPhone(e.target.value);setSubmitError(null);}} /></div>{emailRequired && <div className="space-y-2"><Button type="button" variant="outline" className="w-full" disabled={emailBusy || submitting || !email} onClick={()=>void verifyEmail(true)}>Envoyer un code par e-mail</Button><Input aria-label="Code e-mail" inputMode="numeric" maxLength={6} value={emailCode} disabled={emailBusy || submitting} onChange={e=>setEmailCode(e.target.value)} placeholder="Code à 6 chiffres"/><Button type="button" variant="outline" className="w-full" disabled={emailBusy || submitting || !!emailProof || !/^\d{6}$/.test(emailCode)} onClick={()=>void verifyEmail(false)}>Vérifier le code</Button></div>}{emailMessage && <p role="status" className="text-xs">{emailMessage}</p>}</>}
-              {submitError && <p role="alert" className="rounded-xl border border-[#edc9c2] bg-[#fff0ed] p-3 text-sm text-[#a44538]">{submitError}</p>}
+              <div><Label htmlFor="customer-email" className="mb-1.5 block text-xs">Adresse e-mail</Label><Input id="customer-email" onBlur={()=>setEmailTouched(true)} aria-invalid={emailTouched&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reservationEmail.trim())} aria-describedby={emailTouched&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reservationEmail.trim())?"reservation-email-error":undefined} required type="email" autoComplete="email" placeholder="vous@exemple.com" value={reservationEmail} onChange={(e) => {setEmail(e.target.value);setEmailProof("");setEmailCode("");setEmailMessage("");setSubmitError(null);}} disabled={emailBusy || submitting || role === "client"} />{emailTouched&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reservationEmail.trim())&&<FieldFeedback id="reservation-email-error" message="Veuillez saisir une adresse email valide."/>}</div>
+              {role !== "client" && <><div><Label htmlFor="customer-phone" className="mb-1.5 block text-xs">Téléphone</Label><Input id="customer-phone" required type="tel" autoComplete="tel" maxLength={30} placeholder="+216 XX XXX XXX" value={phone} disabled={submitting} onChange={e=>{setPhone(e.target.value);setSubmitError(null);}} /></div>{emailRequired && <div className="space-y-2"><Button type="button" variant="outline" className="w-full" disabled={emailBusy || submitting || !email} onClick={()=>void verifyEmail(true)}>Envoyer un code par e-mail</Button><Input aria-label="Code e-mail" inputMode="numeric" maxLength={6} value={emailCode} disabled={emailBusy || submitting} onChange={e=>setEmailCode(e.target.value)} placeholder="Code à 6 chiffres"/><Button type="button" variant="outline" className="w-full" disabled={emailBusy || submitting || !!emailProof || !/^\d{6}$/.test(emailCode)} onClick={()=>void verifyEmail(false)}>Vérifier le code</Button></div>}{emailMessage && <FeedbackAlert kind={emailFailed?"error":emailProof?"success":"info"} message={emailMessage} onClose={()=>setEmailMessage("")}/>}</>}
+              {submitError && <FeedbackAlert message={submitError} onClose={()=>setSubmitError(null)}/>}
               </div><div className="shrink-0 space-y-2 border-t bg-white px-4 py-3 sm:px-6">
               <p id="reservation-submit-status" role="status" className="text-xs text-[#826c59]">{blockedReason ?? "Vous pouvez confirmer votre demande."}</p>
               <Button type="submit" disabled={!!blockedReason} aria-describedby="reservation-submit-status" className="h-12 w-full rounded-xl bg-[#493022] text-white hover:bg-[#65422d]">{submitting ? "Enregistrement…" : "Confirmer ma demande"}<ArrowRight className="ml-2 h-4 w-4" /></Button>

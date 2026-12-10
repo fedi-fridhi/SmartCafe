@@ -123,7 +123,7 @@ resource "aws_security_group" "nat" {
   lifecycle {
     precondition {
       condition     = !var.enable_ssh_recovery || (can(cidrnetmask(local.ssh_admin_cidr)) && can(regex("/32$", local.ssh_admin_cidr)))
-      error_message = "SSH de récupération nécessite une IPv4 administrateur /32 (ssh_recovery_cidr ou allowed_demo_cidr)."
+      error_message = "SSH de rÃ©cupÃ©ration nÃ©cessite une IPv4 administrateur /32 (ssh_recovery_cidr ou allowed_demo_cidr)."
     }
   }
 }

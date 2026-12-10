@@ -85,3 +85,6 @@ playwright/.cache/
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+
+# L6 generated evidence; review before sharing
+terraform-l5/l6-evidence/

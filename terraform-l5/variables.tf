@@ -38,7 +38,7 @@ variable "smtp_egress_port" {
   description = "Must match SMTP_PORT in the SSM runtime parameter: STARTTLS 587 or TLS 465."
   validation {
     condition     = contains([465, 587], var.smtp_egress_port)
-    error_message = "Le port SMTP Gmail doit être 465 ou 587."
+    error_message = "Le port SMTP Gmail doit Ãªtre 465 ou 587."
   }
 }
 variable "enable_bootstrap_http" {
@@ -72,11 +72,8 @@ variable "db_username" {
 variable "db_password" {
   type        = string
   sensitive   = true
-  description = "MySQL password. CAUTION: Terraform state contains secrets. Lab only."
-  validation {
-    condition     = can(regex("^[A-Za-z0-9]{16,64}$", var.db_password))
-    error_message = "For classroom cloud-init use 16-64 alphanumeric chars"
-  }
+  default     = null
+  description = "Legacy input; demo restores the password from RDS snapshot."
 }
 # Retained for compatibility with existing tfvars; not read by the bootstrap.
 variable "jwt_secret" {
@@ -133,15 +130,8 @@ variable "app_asg_max_size" {
     error_message = "Choose an integer between 3 and 5."
   }
 }
-variable "acm_certificate_arn" {
-  type    = string
-  default = ""
-}
-variable "public_app_url" {
-  type        = string
-  default     = ""
-  description = "HTTPS origin of a domain pointing to the ALB; no trailing slash."
-}
+
+
 variable "runtime_parameter_name" {
   type        = string
   default     = ""

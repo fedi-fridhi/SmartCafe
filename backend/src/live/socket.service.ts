@@ -162,7 +162,16 @@ export class SocketService implements OnApplicationShutdown {
     if (['order.created', 'order.updated'].includes(event)) {
       notificationRooms.push('role:barista');
     }
-    if(['order.ready','payment.requested','payment.completed','reservation.accepted','table.status.updated'].includes(event)) notificationRooms.push('role:serveur');
+    if ([
+  'order.created',
+  'order.ready',
+  'payment.requested',
+  'payment.completed',
+  'reservation.accepted',
+  'table.status.updated'
+].includes(event)) {
+  notificationRooms.push('role:serveur');
+}
     if (notificationRooms.length) this.io.to(notificationRooms).emit('notification.created');
   }
 

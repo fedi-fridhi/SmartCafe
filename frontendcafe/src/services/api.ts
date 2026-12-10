@@ -1,5 +1,6 @@
 // Couche API du projet SmartCafé — produits, tables, réservations et commandes sur NestJS/MySQL.
 import * as mock from "@/data/mock";
+import { apiFeedback } from "@/lib/api-feedback";
 
 // Local network support: mobile visitors use the PC LAN IP instead of their own localhost.
 // In deployment, explicitly configure VITE_API_URL (same-origin proxy is preferred).
@@ -33,8 +34,7 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const payload = await res.json().catch(() => null) as { message?: string | string[]; code?: string } | null;
-    const reason = Array.isArray(payload?.message) ? payload.message.join(', ') : payload?.message;
-    throw new Error(payload?.code === "DB_BUSY" ? "Base de données temporairement occupée. Réessayez après quelques instants." : res.status >= 500 ? "Une difficulté technique est survenue. Réessayez plus tard." : (reason || (res.status === 401 ? "Veuillez vous connecter pour continuer." : "Cette opération n’a pas pu aboutir.")));
+    throw new Error(apiFeedback(res.status, payload));
   }
   return res.json() as Promise<T>;
 }
@@ -109,7 +109,7 @@ export interface LoyaltySummary {
   transactions: Array<{ id: number; pointsDelta: number; reason: string; createdAt: string }>;
 }
 export interface ComplaintRecord {
-  id: number; reason?:string|null; customerName?:string|null; reservationId?:number|null; orderId?:number|null; subject: string; description: string; status: string; response: string | null;
+  id: number; reason?:string|null; customerName?:string|null; reservationId?:number|null; orderId?:number|null; subject?: string; description: string; status: string; response: string | null;
   createdAt: string; respondedAt: string | null;
   replies?: Array<{id:number;response:string;createdAt:string;authorKind?:string}>;
 }
@@ -225,16 +225,16 @@ export const api = {
     normalizeProduct(await http<mock.Product>(`/products/${id}`, { method: "PATCH", body: JSON.stringify(product) })),
   deleteProduct: (id: string) => http<{ ok: true }>(`/products/${id}`, { method: "DELETE" }),
   listComplaints: (manager: boolean) => http<ComplaintRecord[]>(manager ? '/complaints' : '/complaints/mine'),
-  createComplaint: (subject: string, description: string, resource: {reservationId?:number;orderId?:number;reason?:string} = {}) => http('/complaints', {method:'POST',body:JSON.stringify({subject,description,...resource})}),
-  sendGuestComplaint: (reference:string, code:string, subject:string, description:string,reason?:string) => http('/complaints/guest',{method:'POST',body:JSON.stringify({reference,code,subject,description,reason})}),
+  createComplaint: (description: string, resource: {reservationId?:number;orderId?:number;reason:string}) => http('/complaints', {method:'POST',body:JSON.stringify({description,...resource})}),
+  sendGuestComplaint: (reference:string, code:string, description:string,reason:string) => http('/complaints/guest',{method:'POST',body:JSON.stringify({reference,code,description,reason})}),
   guestComplaints: (reference:string, code:string) => http<ComplaintRecord[]>('/complaints/guest/history',{method:'POST',body:JSON.stringify({reference,code})}),
-  sendGuestOrderComplaint: (tracking:GuestOrderTracking,subject:string,description:string,reason?:string) => http('/complaints/guest/order',{method:'POST',body:JSON.stringify({guestName:tracking.guestName,trackingToken:tracking.trackingToken,subject,description,reason})}),
+  sendGuestOrderComplaint: (tracking:GuestOrderTracking,description:string,reason:string) => http('/complaints/guest/order',{method:'POST',body:JSON.stringify({guestName:tracking.guestName,trackingToken:tracking.trackingToken,description,reason})}),
   guestOrderComplaints: (tracking:GuestOrderTracking) => http<ComplaintRecord[]>('/complaints/guest/order/history',{method:'POST',body:JSON.stringify({guestName:tracking.guestName,trackingToken:tracking.trackingToken})}),
   guestReceipts: (tracking:GuestOrderTracking) => http<Array<{id:number;amount:number;tip:number;createdAt:string;recordedByName?:string|null;method?:string}>>('/orders/guest/receipts',{method:'POST',body:JSON.stringify({guestName:tracking.guestName,trackingToken:tracking.trackingToken})}),
   downloadGuestReceipt: (tracking:GuestOrderTracking,paymentId:number) => downloadPdf('/orders/guest/receipt/pdf',paymentId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({guestName:tracking.guestName,trackingToken:tracking.trackingToken,paymentId})}),
   downloadReceipt: (orderId:number,paymentId:number) => downloadPdf(`/orders/${orderId}/receipts/${paymentId}/pdf`,paymentId),
   customerComplaintReply: (id:number,response:string,booking?:{reference:string;code:string},order?:GuestOrderTracking) => http(booking?`/complaints/guest/${id}/replies`:order?`/complaints/guest/order/${id}/replies`:`/complaints/${id}/replies`,{method:'POST',body:JSON.stringify({response,...(booking?booking:order?{guestName:order.guestName,trackingToken:order.trackingToken}:{})})}),
-  replyComplaint: (id:number, status:string, response?:string) => http('/complaints/'+id,{method:'PATCH',body:JSON.stringify({status,response})}),
+  replyComplaint: (id:number, response:string) => http('/complaints/'+id,{method:'PATCH',body:JSON.stringify({response})}),
   notificationCount: (manager:boolean) => http<{count:number}>((manager ? '' : '/client')+'/notifications/unread-count'),
   readAllNotifications: (manager:boolean) => http((manager ? '' : '/client')+'/notifications/read-all',{method:'PATCH'}),
   getBaristaNotifications: () => http<NotificationRecord[]>('/barista/notifications'),

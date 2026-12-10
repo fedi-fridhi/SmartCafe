@@ -184,7 +184,7 @@ export function GuestNotificationsProvider({ children, pathname }: { children: R
           {
             id: `${kind}:${reference}:complaint:${c.id}:${reply.id}:${reply.createdAt}`,
             title: "Réponse du gérant",
-            message: c.subject,
+            message: `Réclamation n°${c.id}`,
             destination: {
               path: "/reclamations",
               tab: kind,

@@ -1,6 +1,7 @@
 output "application_url" {
-  value       = var.public_app_url
-  description = "HTTPS origin; configure DNS to point at the ALB"
+
+  value       = local.demo_url
+  description = "HTTP demo origin"
 }
 output "rds_endpoint_private" {
   value = aws_db_instance.mysql.address

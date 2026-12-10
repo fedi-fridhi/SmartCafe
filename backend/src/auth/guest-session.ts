@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import type { Request, Response } from 'express';
 import type { DataSource, EntityManager } from 'typeorm';
 export const guestCookie = (kind:'booking'|'order'|'approval')=>`smartcafe_guest_${kind}_session`;
-export const sessionCookieOptions=()=>({httpOnly:true,sameSite:'lax' as const,secure:process.env.NODE_ENV==='production',path:'/'});
+export const sessionCookieOptions=()=>({httpOnly:true,sameSite:'lax' as const,secure:process.env.NODE_ENV==='production' && !(process.env.SMARTCAFE_HTTP_DEMO==='true' && /^http:\/\/[A-Za-z0-9.-]+\.us-east-1\.elb\.amazonaws\.com$/.test(process.env.PUBLIC_APP_URL??'')),path:'/'});
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 function key(){const secret=process.env.JWT_SECRET;if(!secret)throw new Error('JWT_SECRET absent');return createHash('sha256').update('guest-session-v1:'+secret).digest();}
 export function sealGuestScope(value:unknown){const iv=randomBytes(12);const cipher=createCipheriv('aes-256-gcm',key(),iv);const encrypted=Buffer.concat([cipher.update(JSON.stringify(value),'utf8'),cipher.final()]);return Buffer.concat([iv,cipher.getAuthTag(),encrypted]).toString('base64');}

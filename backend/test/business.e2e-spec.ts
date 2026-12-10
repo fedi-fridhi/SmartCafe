@@ -46,7 +46,10 @@ it('MySQL : réservation, réclamation, service, deux encaissements, reçu et d�
     const orders=new OrdersService(manager.getRepository(OrderEntity),manager.getRepository(OrderItemEntity),scope,module.get(LoyaltyService),{invalidate:async()=>{}} as CatalogCache);
     const complaints=new ComplaintsController(scope,bookings,orders);
     const request={user:{id:clientId},ip:'localhost'} as any;
-    const complaint=await complaints.create({subject:'Suivi',description:'Question de test',reservationId:booking.id},request);
+    const complaint=await complaints.create({reason:'SERVICE',description:'Question de test',reservationId:booking.id},request);
+    const newReply=await complaints.reply(complaint.id,{response:'Première réponse sans changement de statut'});
+    expect(newReply.status).toBe('OPEN');
+    expect((await complaints.mine(request))[0].response).toBe('Première réponse sans changement de statut');
     await complaints.reply(complaint.id,{status:'RESOLVED',response:'Réponse du gérant'});
     expect((await complaints.mine(request))[0].response).toBe('Réponse du gérant');
     const tables=new TablesService(manager.getRepository(TableEntity));

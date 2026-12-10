@@ -1,3 +1,4 @@
+import { FeedbackAlert } from "@/components/shared/FeedbackAlert";
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
@@ -34,14 +35,14 @@ export function useMyApprovals(enabled:boolean){
  useLiveUpdates(refresh,enabled);
  return {rows:loadedOwner===identity?rows:[],error,refresh,setRows};
 }
-export function MyApprovalList(){const {rows,error}=useMyApprovals(true);return <>{error&&<p role="alert">{error}</p>}{rows.length>0&&<section className="space-y-2"><h2 className="font-semibold">Demandes de validation</h2>{rows.map(row=><ApprovalStatusCard key={row.id} row={row}/>)}</section>}</>;}
+export function MyApprovalList(){const {rows,error}=useMyApprovals(true);return <>{error&&<FeedbackAlert message={error}/>}{rows.length>0&&<section className="space-y-2"><h2 className="font-semibold">Demandes de validation</h2>{rows.map(row=><ApprovalStatusCard key={row.id} row={row}/>)}</section>}</>;}
 export function ManagerApprovals(){
  const [rows,setRows]=useState<OrderApproval[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState<number|null>(null),[reasons,setReasons]=useState<Record<number,string>>({});const lock=useRef(false);
  const {selection}=useNotificationNavigation();
  async function refresh(){try{setRows(await api.managerApprovals());setError('');}catch{setError('Demandes de validation indisponibles.');}}
  useEffect(()=>{void refresh();},[]);useLiveUpdates(refresh);
  async function decide(row:OrderApproval,accept:boolean){if(lock.current)return;lock.current=true;setBusy(row.id);try{const result=await api.decideApproval(row.id,accept,reasons[row.id]?.trim()||undefined);setRows(old=>old.map(r=>r.id===row.id?{...r,...result.approval}:r));toast.info(labels[result.approval.status]);await refresh();}catch(e){toast.error(e instanceof Error?e.message:'Décision impossible');}finally{lock.current=false;setBusy(null);}}
- return <section className="space-y-3 rounded-xl border bg-card p-4"><h2 className="text-xl font-semibold">Commandes à valider ({rows.filter(r=>r.status==='pending').length})</h2>{error&&<p role="alert">{error}</p>}{!rows.length&&!error&&<p>Aucune demande récente.</p>}{selection?.resource==='approval'&&selection.id&&!rows.some(r=>String(r.id)===selection.id)&&<p>Cette demande n’est plus disponible.</p>}
+ return <section className="space-y-3 rounded-xl border bg-card p-4"><h2 className="text-xl font-semibold">Commandes à valider ({rows.filter(r=>r.status==='pending').length})</h2>{error&&<FeedbackAlert message={error}/>}{!rows.length&&!error&&<p>Aucune demande récente.</p>}{selection?.resource==='approval'&&selection.id&&!rows.some(r=>String(r.id)===selection.id)&&<p>Cette demande n’est plus disponible.</p>}
  {rows.map(row=><article key={row.id} {...resourceAttributes('approval',row.id)} className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><strong>{row.customerName} · Table {row.tableNumber}</strong><span>{labels[row.status]}</span></div><p className="text-sm">{formatDateTime(row.createdAt)} · {row.reason}</p><ul className="text-sm">{row.items.map((item,i)=><li key={i}>{item.quantity} × {item.productName} · {formatPrice(item.lineTotal)}</li>)}</ul><p>Solde : {formatPrice(row.balance)} · Commande : {formatPrice(row.amount)} · <strong>Cumul : {formatPrice(row.amount+row.balance)}</strong></p>{row.status==='pending'?<><label className="block text-sm">Motif du refus (facultatif)<Input maxLength={200} value={reasons[row.id]??''} onChange={e=>setReasons(old=>({...old,[row.id]:e.target.value}))}/></label><div className="flex gap-2"><Button disabled={busy!==null} onClick={()=>void decide(row,true)}>Autoriser</Button><Button disabled={busy!==null} variant="outline" onClick={()=>void decide(row,false)}>Refuser</Button></div></>:<p className="text-sm text-muted-foreground">{row.decidedAt&&formatDateTime(row.decidedAt)} {row.decidedBy&&`· Gérant #${row.decidedBy}`} {row.decisionReason}</p>}</article>)}
  <StaffExceptionForm/>
  </section>;

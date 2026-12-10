@@ -14,7 +14,7 @@ import { GuestReferenceDto } from '../reservations/dto/guest-email.dto.js';
 
 class ComplaintText {
   @IsOptional() @IsIn(['SERVICE','PRODUCT','BOOKING','ORDER','PAYMENT','WAIT','CLEANLINESS','OTHER']) reason?:string;
-  @IsString() @Length(3,120) @Matches(/\S/) subject: string;
+  @IsOptional() @IsString() @Length(3,120) @Matches(/\S/) subject?: string;
   @IsString() @Length(5,2000) @Matches(/\S/) description: string;
 }
 class ClientComplaint extends ComplaintText {
@@ -23,19 +23,19 @@ class ClientComplaint extends ComplaintText {
 }
 class GuestComplaint extends GuestReferenceDto {
   @IsOptional() @IsIn(['SERVICE','PRODUCT','BOOKING','ORDER','PAYMENT','WAIT','CLEANLINESS','OTHER']) reason?:string;
-  @IsString() @Length(3,120) @Matches(/\S/) subject: string;
+  @IsOptional() @IsString() @Length(3,120) @Matches(/\S/) subject?: string;
   @IsString() @Length(5,2000) @Matches(/\S/) description: string;
 }
 class GuestOrderComplaint extends GuestTrackDto {
   @IsOptional() @IsIn(['SERVICE','PRODUCT','BOOKING','ORDER','PAYMENT','WAIT','CLEANLINESS','OTHER']) reason?:string;
-  @IsString() @Length(3,120) @Matches(/\S/) subject: string;
+  @IsOptional() @IsString() @Length(3,120) @Matches(/\S/) subject?: string;
   @IsString() @Length(5,2000) @Matches(/\S/) description: string;
 }
 class CustomerReply { @IsString() @Length(1,2000) @Matches(/\S/) response:string; }
 class GuestBookingReply extends GuestReferenceDto { @IsString() @Length(1,2000) @Matches(/\S/) response:string; }
 class GuestOrderReply extends GuestTrackDto { @IsString() @Length(1,2000) @Matches(/\S/) response:string; }
 class ComplaintReply {
-  @IsIn(['OPEN','IN_PROGRESS','RESOLVED','CLOSED','REJECTED']) status: string;
+  @IsOptional() @IsIn(['OPEN','IN_PROGRESS','RESOLVED','CLOSED','REJECTED']) status?: string;
   @IsOptional() @IsString() @Length(1,2000) @Matches(/\S/) response?: string;
 }
 const columns = 'id,reason,subject,description,status,response,responded_at AS respondedAt,created_at AS createdAt,reservation_id AS reservationId,order_id AS orderId';
@@ -109,11 +109,13 @@ export class ComplaintsController {
       const filter=clientId?'client_id=?':reservationId?'client_id IS NULL AND reservation_id=?':'client_id IS NULL AND order_id=?';
       const owner=clientId??reservationId??orderId;
       if(!owner)throw new NotFoundException('Référence indisponible');
-      const [existing]=await manager.query(`SELECT id,status FROM complaints WHERE ${filter} AND reservation_id <=> ? AND order_id <=> ? AND subject=? AND description=? AND reason <=> ? AND created_at>=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 10 MINUTE) LIMIT 1`,[owner,reservationId??null,orderId??null,dto.subject.trim(),dto.description.trim(),dto.reason??null]);
+      // Keep the legacy NOT NULL subject column without requiring it from new clients.
+      const subject = dto.subject?.trim() || dto.reason || 'OTHER';
+      const [existing]=await manager.query(`SELECT id,status FROM complaints WHERE ${filter} AND reservation_id <=> ? AND order_id <=> ? AND subject=? AND description=? AND reason <=> ? AND created_at>=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 10 MINUTE) LIMIT 1`,[owner,reservationId??null,orderId??null,subject,dto.description.trim(),dto.reason??null]);
       if(existing)return {...existing,replayed:true};
       const [count]=await manager.query(`SELECT COUNT(*) n FROM complaints WHERE ${filter} AND created_at>=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 HOUR)`,[owner]);
       if(Number(count.n)>=3)throw new HttpException('Limite de réclamations atteinte. Réessayez plus tard.',HttpStatus.TOO_MANY_REQUESTS);
-      const result = await manager.query('INSERT INTO complaints (client_id,reservation_id,order_id,subject,description,reason) VALUES (?,?,?,?,?,?)',[clientId,reservationId ?? null,orderId ?? null,dto.subject.trim(),dto.description.trim(),dto.reason??null]);
+      const result = await manager.query('INSERT INTO complaints (client_id,reservation_id,order_id,subject,description,reason) VALUES (?,?,?,?,?,?)',[clientId,reservationId ?? null,orderId ?? null,subject,dto.description.trim(),dto.reason??null]);
       const id = Number(result.insertId);
       await manager.insert(NotificationEntity,{eventKey:`complaint.created.${id}`,kind:'complaint_created',title:'Nouvelle réclamation',message:`Réclamation n°${id}`,resourceId:id,recipientUserId:null,recipientRole:'gerant'});
       return {id,status:'OPEN'};
@@ -140,15 +142,17 @@ export class ComplaintsController {
       const [previous] = await manager.query('SELECT client_id,reservation_id,order_id,status,response FROM complaints WHERE id=? FOR UPDATE',[id]);
       if (!previous) throw new NotFoundException('Réclamation introuvable');
       const response = dto.response?.trim();
+      const status = dto.status ?? previous.status;
+      if (!response && dto.status == null) throw new BadRequestException('Veuillez saisir une réponse.');
       if(dto.status==='REJECTED'&&!response)throw new BadRequestException('Motif du rejet obligatoire');
       if (dto.status === 'RESOLVED' && !response && !previous.response) throw new BadRequestException('Une réponse est requise pour résoudre la réclamation');
       const changed = !!response && response !== previous.response;
-      await manager.query('UPDATE complaints SET status=?,response=COALESCE(?,response),responded_at=IF(?,UTC_TIMESTAMP(3),responded_at) WHERE id=?',[dto.status,response ?? null,changed,id]);
+      await manager.query('UPDATE complaints SET status=?,response=COALESCE(?,response),responded_at=IF(?,UTC_TIMESTAMP(3),responded_at) WHERE id=?',[status,response ?? null,changed,id]);
       if (changed && previous.client_id) {
         const event = await manager.query('INSERT INTO complaint_replies (complaint_id,response) VALUES (?,?)',[id,response]);
         await manager.insert(NotificationEntity,{eventKey:`complaint.reply.${event.insertId}`,kind:'complaint_replied',title:'Réponse du gérant',message:`Consultez la réponse à votre réclamation n°${id}.`,resourceId:id,recipientUserId:previous.client_id});
       } else if (changed) await manager.query('INSERT INTO complaint_replies (complaint_id,response) VALUES (?,?)',[id,response]);
-      return {id,status:dto.status,clientId:previous.client_id,reservationId:previous.reservation_id,orderId:previous.order_id};
+      return {id,status,clientId:previous.client_id,reservationId:previous.reservation_id,orderId:previous.order_id};
     });
   }
 }

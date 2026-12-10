@@ -372,16 +372,31 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       }
       order.total = totalCents / 100;
       await runner.manager.save(OrderEntity, order);
-      await runner.manager.save(NotificationEntity, runner.manager.create(NotificationEntity, {
-        eventKey: `barista.order.created.${order.id}`,
-        kind: 'order_created',
-        title: 'Nouvelle commande reçue',
-        message: `Commande ${order.reference} en attente de préparation (table ${tables[0].table_number}).`,
-        resourceId: order.id,
-        recipientUserId: null,
-        recipientRole: 'barista',
-        readAt: null,
-      }));
+      
+// Notification Barista
+await runner.manager.save(NotificationEntity, runner.manager.create(NotificationEntity, {
+  eventKey: `barista.order.created.${order.id}`,
+  kind: 'order_created',
+  title: 'Nouvelle commande reçue',
+  message: `Commande ${order.reference} en attente de préparation (table ${tables[0].table_number}).`,
+  resourceId: order.id,
+  recipientUserId: null,
+  recipientRole: 'barista',
+  readAt: null,
+}));
+
+// Notification Serveur
+await runner.manager.save(NotificationEntity, runner.manager.create(NotificationEntity, {
+  eventKey: `serveur.order.created.${order.id}`,
+  kind: 'order_created',
+  title: 'Nouvelle commande',
+  message: `Nouvelle commande ${order.reference} pour la table ${tables[0].table_number}.`,
+  resourceId: order.id,
+  recipientUserId: null,
+  recipientRole: 'serveur',
+  readAt: null,
+}));
+
       await runner.manager.query('INSERT INTO order_submissions(request_key,scope_hash,request_hash,table_id,occupation_started_at,client_id,order_id,staff_id,exception_reason,created_at) VALUES (?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))',[key,scope,fingerprint,dto.tableId,occupation.started,role==='client'?userId:null,order.id,isStaff?userId:null,lockedApproval?`Validation #${lockedApproval.id}`:exception?dto.largeOrderReason!.trim():null]);
       if(lockedApproval&&approval){
         await runner.manager.query("UPDATE order_approvals SET order_id=?,code_hash=NULL WHERE id=? AND status='approved' AND order_id IS NULL",[order.id,lockedApproval.id]);

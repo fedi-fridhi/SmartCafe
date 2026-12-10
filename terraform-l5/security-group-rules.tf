@@ -2,20 +2,13 @@
 # Preserve SG IDs. Existing inline rules must be imported/reconciled before apply.
 resource "aws_vpc_security_group_ingress_rule" "alb_http" {
   security_group_id = aws_security_group.alb.id
-  description       = "HTTP redirect to HTTPS only"
-  cidr_ipv4         = var.allowed_demo_cidr
+  description       = "HTTP demo for authorized clients"
+  cidr_ipv4         = local.demo_cidr
   ip_protocol       = "tcp"
   from_port         = 80
   to_port           = 80
 }
-resource "aws_vpc_security_group_ingress_rule" "alb_https" {
-  security_group_id = aws_security_group.alb.id
-  description       = "HTTPS for authorized clients"
-  cidr_ipv4         = var.allowed_demo_cidr
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-}
+
 resource "aws_vpc_security_group_egress_rule" "alb_app" {
   security_group_id            = aws_security_group.alb.id
   description                  = "Nginx and target health check"
